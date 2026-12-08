@@ -5,7 +5,16 @@ meta {
 }
 
 get {
-  url: {{host}}/users
+  url: {{host}}/users?page=1&pageSize=20&search=&sortBy=id&sortDir=asc
   body: none
   auth: none
+}
+
+params:query {
+  page: 1
+  pageSize: 20
+  search: 
+  sortBy: id
+  sortDir: asc
+  ~roles: ADMIN
 }

@@ -4,6 +4,7 @@ import {
   UpdateUserSchema, 
   UserResponseSchema, 
   UsersResponseSchema, 
+  UsersQuerySchema,
   UserParamsSchema,
   DeleteUserSchema,
   ErrorResponseSchema 
@@ -13,6 +14,7 @@ export default async function userRoutes(app: FastifyInstance) {
   app.get("", {
     preHandler: [app.requireAdmin],
     schema: {
+      querystring: UsersQuerySchema,
       response: {
         200: UsersResponseSchema,
         500: ErrorResponseSchema,

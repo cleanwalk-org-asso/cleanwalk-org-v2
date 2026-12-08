@@ -1,27 +1,53 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import bcrypt from "bcrypt";
-import { DeleteUserInput, UpdateUserInput, UserParams } from "../schemas/user.schema.js";
+import type { Prisma } from "@prisma/client";
+import { DeleteUserInput, UpdateUserInput, UserParams, UsersQuery } from "../schemas/user.schema.js";
 import { sendMail, generateUserDeletionEmail } from "../utils/mailer.js";
 
 // GET /users
-export async function getAllUsers(req: FastifyRequest, reply: FastifyReply) {
-  try {
-    const users = await req.server.prisma.user.findMany({
-      where: {
-        email: { not: null },
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-        profilePicture: true,
-      },
-    });
+export async function getAllUsers(
+  req: FastifyRequest<{ Querystring: UsersQuery }>,
+  reply: FastifyReply,
+) {
+  const { page, pageSize, search, roles, sortBy, sortDir } = req.query;
 
-    return reply.send(users);
+  const where: Prisma.UserWhereInput = {
+    email: { not: null },
+    deletedAt: null,
+  };
+  if (roles?.length) {
+    where.role = { in: roles };
+  }
+  const q = search?.trim();
+  if (q) {
+    where.OR = [
+      { name: { contains: q, mode: "insensitive" } },
+      { email: { contains: q, mode: "insensitive" } },
+      ...(/^\d+$/.test(q) && Number(q) <= 2147483647 ? [{ id: Number(q) }] : []),
+    ];
+  }
+
+  try {
+    const [total, items] = await req.server.prisma.$transaction([
+      req.server.prisma.user.count({ where }),
+      req.server.prisma.user.findMany({
+        where,
+        // id as a tie-breaker keeps the order stable from one page to the next.
+        orderBy: sortBy === "id" ? [{ id: sortDir }] : [{ [sortBy]: sortDir }, { id: "asc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          createdAt: true,
+          profilePicture: true,
+        },
+      }),
+    ]);
+
+    return reply.send({ items, total, page, pageSize });
   } catch (error) {
     req.log.error(error);
     if (!reply.sent) {
