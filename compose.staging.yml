@@ -4,7 +4,7 @@
 
 # Container, network and DB volume names derive from it.
 # Changing it would recreate everything on an empty database.
-name: setup-staging
+name: cleanwalk-staging
 
 services:
   frontend:
@@ -122,7 +122,7 @@ services:
 volumes:
   db_data:
     # Explicit so the database keeps its volume whatever the project name.
-    name: setup-staging_db_data
+    name: cleanwalk-staging_db_data
 
 networks:
   proxy:
