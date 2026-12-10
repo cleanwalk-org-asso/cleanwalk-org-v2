@@ -45,6 +45,10 @@ npm run test:coverage  # avec la couverture de code
 npm run test:types     # vérifie les types des fichiers de test
 ```
 
+La CI lance `npm run test:coverage` sur chaque PR et affiche la couverture dans le résumé du
+job. Elle échoue si la couverture passe sous les seuils de `vitest.config.ts`
+(`coverage.thresholds`) : remonte-les quand tu ajoutes des tests.
+
 Les tests sont dans `test/`. `test/helpers.ts` fournit l'app (`buildTestApp`), la remise à
 zéro de la base entre deux tests (`resetState`), la création d'utilisateurs (`createUser`,
 mot de passe `PASSWORD`) et la connexion (`loginAsUser`, `loginAsAdmin`).

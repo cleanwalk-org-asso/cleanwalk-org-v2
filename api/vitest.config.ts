@@ -12,6 +12,18 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
+      // Entry point (only calls buildApp and listens) and type declarations.
+      exclude: ["src/index.ts", "src/**/*.d.ts"],
+      reporter: ["text", "json-summary"],
+      reportOnFailure: true,
+      // Floor just under the current coverage: a change that lowers it fails the
+      // tests. Raise these numbers as tests are added.
+      thresholds: {
+        statements: 41,
+        branches: 28,
+        functions: 39,
+        lines: 41,
+      },
     },
   },
 });
