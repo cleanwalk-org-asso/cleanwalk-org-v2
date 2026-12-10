@@ -52,8 +52,8 @@ onMounted(async () => {
 const handleSelectAddress = (address: SelectedAddress) => {
   if (!cleanwalk.value) return
   cleanwalk.value.address = address.address
-  cleanwalk.value.pos_lat = parseFloat(address.lat)
-  cleanwalk.value.pos_long = parseFloat(address.lon)
+  cleanwalk.value.pos_lat = address.lat
+  cleanwalk.value.pos_long = address.lon
   cleanwalk.value.city = address.city
 }
 

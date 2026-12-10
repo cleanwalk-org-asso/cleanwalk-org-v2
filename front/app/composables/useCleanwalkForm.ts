@@ -34,8 +34,8 @@ const loadFromStorage = () => {
 
 export interface SelectedAddress {
   address: string
-  lat: string
-  lon: string
+  lat: number
+  lon: number
   city: string
 }
 
@@ -75,8 +75,8 @@ export function useCleanwalkForm() {
 
   const handleSelectAddress = (address: SelectedAddress) => {
     newCleanwalk.value.address = address.address
-    newCleanwalk.value.pos_lat = parseFloat(address.lat)
-    newCleanwalk.value.pos_long = parseFloat(address.lon)
+    newCleanwalk.value.pos_lat = address.lat
+    newCleanwalk.value.pos_long = address.lon
     newCleanwalk.value.city = address.city
   }
 

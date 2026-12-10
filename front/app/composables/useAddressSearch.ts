@@ -1,86 +1,80 @@
-import { MAP_BOUNDS } from '@/services/mapBounds'
+import type { GeocodeResult } from '~~/server/api/geocode.get'
+import { ADDRESS_COUNTRIES, DEFAULT_ADDRESS_COUNTRY, type AddressCountry } from '~~/shared/addressCountries'
 
-export interface AddressSuggestion {
-  place_id: number
-  osm_id: number
-  display_name: string
-  lat: string
-  lon: string
-  address?: {
-    house_number?: string
-    road?: string
-    city?: string
-    town?: string
-    village?: string
-    municipality?: string
-    postcode?: string
-    public_building?: string
-  }
-}
+export type AddressSuggestion = GeocodeResult
 
-const NOMINATIM_URL = 'https://nominatim.openstreetmap.org'
-const DEBOUNCE_MS = 300
+const DEBOUNCE_MS = 250
 const MIN_LENGTH = 3
 
-export const getSuggestionCity = ({ address }: AddressSuggestion) =>
-  address?.city || address?.town || address?.village || address?.municipality || ''
-
-export const formatSuggestion = (suggestion: AddressSuggestion) => {
-  const { address } = suggestion
-  if (!address) return suggestion.display_name
-
-  return [address.house_number, address.road, address.public_building, getSuggestionCity(suggestion), address.postcode]
-    .filter(Boolean)
-    .join(', ')
-}
+/** The address saved with the cleanwalk and shown in the field once chosen. */
+export const formatSuggestion = ({ label, detail }: AddressSuggestion) => (detail ? `${label}, ${detail}` : label)
 
 export function useAddressSearch() {
+  const country = ref<AddressCountry>(DEFAULT_ADDRESS_COUNTRY)
+  /** Whether suggestions come while typing; otherwise the search runs on Enter. */
+  const autocomplete = computed(() => ADDRESS_COUNTRIES[country.value].autocomplete)
   const suggestions = ref<AddressSuggestion[]>([])
   const loading = ref(false)
+  const failed = ref(false)
   const searchedText = ref('')
+  // Whether the current suggestions come from an explicit search (places, other countries).
+  const explicit = ref(false)
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let controller: AbortController | undefined
 
-  const fetchSuggestions = async (text: string) => {
-    searchedText.value = text
-    if (text.length < MIN_LENGTH) {
+  const fetchSuggestions = async (text: string, isExplicit = false) => {
+    // Only the latest search counts: an older, slower answer must not replace it.
+    controller?.abort()
+    searchedText.value = text.trim()
+    explicit.value = isExplicit
+    failed.value = false
+    if (searchedText.value.length < MIN_LENGTH || (!isExplicit && !autocomplete.value)) {
       suggestions.value = []
+      loading.value = false
       return
     }
 
+    controller = new AbortController()
     loading.value = true
     try {
-      const params = new URLSearchParams({
-        format: 'json',
-        'accept-language': 'fr',
-        addressdetails: '1',
-        limit: '5',
-        countrycodes: 'fr,be',
-        // Écarte les DOM-TOM, que la carte ne montre pas.
-        viewbox: `${MAP_BOUNDS.west},${MAP_BOUNDS.north},${MAP_BOUNDS.east},${MAP_BOUNDS.south}`,
-        bounded: '1',
-        q: text,
+      suggestions.value = await $fetch<AddressSuggestion[]>('/api/geocode', {
+        query: { q: searchedText.value, country: country.value, ...(isExplicit ? { places: 1 } : {}) },
+        signal: controller.signal,
       })
-      const response = await fetch(`${NOMINATIM_URL}/search?${params}`)
-      if (!response.ok) throw new Error('Network response was not ok')
-
-      const results = (await response.json()) as AddressSuggestion[]
-      suggestions.value = results.filter(
-        (item, index) => results.findIndex((other) => other.display_name === item.display_name) === index,
-      )
+      loading.value = false
     } catch (error) {
+      if ((error as Error).name === 'AbortError' || controller.signal.aborted) return
       console.error('Error fetching suggestions:', error)
       suggestions.value = []
-    } finally {
+      failed.value = true
       loading.value = false
     }
   }
 
+  /** While typing. */
   const search = (text: string) => {
     clearTimeout(timeout)
     timeout = setTimeout(() => fetchSuggestions(text), DEBOUNCE_MS)
   }
 
-  onUnmounted(() => clearTimeout(timeout))
+  /** Right away, with places too (Enter, search button). */
+  const searchNow = (text: string) => {
+    clearTimeout(timeout)
+    return fetchSuggestions(text, true)
+  }
 
-  return { suggestions, loading, searchedText, search }
+  // Suggestions of another country are no longer valid.
+  watch(country, () => {
+    controller?.abort()
+    suggestions.value = []
+    searchedText.value = ''
+    loading.value = false
+  })
+
+  onUnmounted(() => {
+    clearTimeout(timeout)
+    controller?.abort()
+  })
+
+  return { country, autocomplete, suggestions, loading, failed, searchedText, explicit, search, searchNow }
 }
