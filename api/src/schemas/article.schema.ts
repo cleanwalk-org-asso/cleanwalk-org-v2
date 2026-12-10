@@ -2,8 +2,9 @@ import { Type } from "@sinclair/typebox";
 
 // Contenu des articles : du Markdown écrit avec l'éditeur de l'admin, images comprises.
 const ContentSchema = Type.String({ maxLength: 200_000 });
-// null retire l'image d'aperçu
-const PreviewPictureSchema = Type.Union([Type.String({ maxLength: 2048 }), Type.Null()]);
+// null (ou "") retire l'image d'aperçu. Null en premier : Fastify convertit les types à la
+// validation, et la branche String changerait null en "" avant que Null soit essayé.
+const PreviewPictureSchema = Type.Union([Type.Null(), Type.String({ maxLength: 2048 })]);
 
 export const CreateArticleSchema = Type.Object({
   title: Type.String({ minLength: 1, maxLength: 200 }),
