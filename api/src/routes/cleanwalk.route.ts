@@ -22,8 +22,6 @@ import {
   SoloCleanwalkSchema,
   UpdateCleanwalkSchema
 } from "../schemas/cleanwalk.schema.js";
-import { reportChatMessage } from "../controllers/chatReport.controller.js";
-import { ChatMessageParamsSchema, ReportChatMessageSchema } from "../schemas/chatReport.schema.js";
 
 export default async function cleanwalkRoutes(fastify: FastifyInstance) {
   fastify.get("/me", {
@@ -131,21 +129,5 @@ export default async function cleanwalkRoutes(fastify: FastifyInstance) {
       response: { 200: Type.Object({ message: Type.String() }), 404: Type.Object({ message: Type.String() }) },
     },
     handler: leaveCleanwalk,
-  });
-
-  // Signalement d'un message du chat, visible ensuite dans l'admin
-  fastify.post("/messages/:messageId/report", {
-    preHandler: [fastify.authenticate],
-    config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
-    schema: {
-      params: ChatMessageParamsSchema,
-      body: Type.Optional(ReportChatMessageSchema),
-      response: {
-        201: Type.Object({ message: Type.String() }),
-        400: Type.Object({ message: Type.String() }),
-        404: Type.Object({ message: Type.String() }),
-      },
-    },
-    handler: reportChatMessage,
   });
 }

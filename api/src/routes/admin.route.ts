@@ -10,13 +10,6 @@ import {
   TestProfanitySchema,
 } from "../schemas/profanityWord.schema.js";
 
-import {
-  deleteChatMessage,
-  dismissChatReports,
-  getReportedChatMessages,
-} from "../controllers/chatReport.controller.js";
-import { ChatMessageParamsSchema, ReportedChatMessageSchema } from "../schemas/chatReport.schema.js";
-
 const MessageSchema = Type.Object({ message: Type.String() });
 
   // Route prep pour stocker le rôle dans un cookie avant le login Google
@@ -72,24 +65,5 @@ export default async function authRoutes(app: FastifyInstance) {
     preHandler: [app.requireAdmin],
     schema: { params: ProfanityWordParamsSchema, response: { 200: MessageSchema, 404: MessageSchema } },
     handler: deleteProfanityWord,
-  });
-
-  // Modération du chat : messages signalés par les utilisateurs
-  app.get("/chat-reports", {
-    preHandler: [app.requireAdmin],
-    schema: { response: { 200: Type.Array(ReportedChatMessageSchema) } },
-    handler: getReportedChatMessages,
-  });
-
-  app.post("/chat-reports/:messageId/dismiss", {
-    preHandler: [app.requireAdmin],
-    schema: { params: ChatMessageParamsSchema, response: { 200: MessageSchema, 404: MessageSchema } },
-    handler: dismissChatReports,
-  });
-
-  app.delete("/chat-messages/:messageId", {
-    preHandler: [app.requireAdmin],
-    schema: { params: ChatMessageParamsSchema, response: { 200: MessageSchema, 404: MessageSchema } },
-    handler: deleteChatMessage,
   });
 }

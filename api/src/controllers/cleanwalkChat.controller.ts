@@ -5,9 +5,6 @@ const MAX_MESSAGE_LENGTH = 1000;
 
 // Ce que le serveur renvoie aux clients. Le nom et la photo viennent de la base, pas du client.
 interface ChatMessagePayload {
-  id: number;
-  // Permet au front de ne pas proposer de signaler ses propres messages.
-  authorId: number | null;
   user: string;
   text: string;
   avatar?: string;
@@ -17,7 +14,6 @@ interface ChatMessagePayload {
 }
 
 interface StoredMessage {
-  id: number;
   user: string;
   text: string;
   avatar: string | null;
@@ -36,8 +32,6 @@ function toPayload(msg: StoredMessage, hostId: number | null, censor: (text: str
   // Nom et photo à jour si l'auteur existe encore, sinon ceux enregistrés avec le message.
   const author = msg.author && !msg.author.deletedAt ? msg.author : null;
   return {
-    id: msg.id,
-    authorId: msg.userId,
     user: author?.name ?? msg.user,
     // Censuré à l'envoi et non à l'enregistrement : la base garde le texte d'origine,
     // et un changement de la liste s'applique aussi aux anciens messages.
@@ -54,19 +48,6 @@ export class CleanwalkChatController {
   private rooms = new Map<string, Room>();
 
   constructor(private readonly fastify: FastifyInstance) {}
-
-  /** Retire un message supprimé par la modération de l'écran des personnes connectées. */
-  removeMessage(cleanwalkId: number, messageId: number) {
-    const room = this.rooms.get(String(cleanwalkId));
-    if (!room) return;
-
-    const payload = JSON.stringify({ type: "deleted", id: messageId });
-    for (const client of room.clients) {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(payload);
-      }
-    }
-  }
 
   handleConnection(socket: WebSocket, req: FastifyRequest<{ Params: { id: string } }>) {
     const cleanwalkId = req.params.id;

@@ -22,7 +22,6 @@ import fastifyRedis from '@fastify/redis';
 import rateLimit from '@fastify/rate-limit'
 import legalPageRoutes from "./routes/legalPage.route.js";
 import { cleanwalkChatRoutes } from "./routes/cleanwalkChat.route.js";
-import { CleanwalkChatController } from "./controllers/cleanwalkChat.controller.js";
 
 export type BuildAppOptions = {
   /** Pino options, or false to turn logging off (tests). */
@@ -111,9 +110,6 @@ export async function buildApp({ logger = defaultLogger }: BuildAppOptions = {})
       'retry-after': true,
     },
   })
-
-  // Partagé entre le WebSocket du chat et les routes de modération de l'admin
-  server.decorate("chat", new CleanwalkChatController(server));
 
   //routes
   server.register(userRoutes, { prefix: '/users' });

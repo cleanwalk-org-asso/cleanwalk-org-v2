@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import { buildTestApp, createCleanwalk, createUser, loginAsAdmin, loginAsUser, resetState, type App } from "./helpers.js";
+import { buildTestApp, createCleanwalk, createUser, loginAsUser, resetState, type App } from "./helpers.js";
 
-type Message = { id: number; authorId: number | null; user: string; text: string; avatar?: string; date: string; isOrganizer: boolean; isAdmin: boolean };
+type Message = { user: string; text: string; avatar?: string; date: string; isOrganizer: boolean; isAdmin: boolean };
 
 describe("cleanwalk chat (WebSocket)", () => {
   let app: App;
@@ -55,8 +55,7 @@ describe("cleanwalk chat (WebSocket)", () => {
     sender.ws.send(JSON.stringify({ text: "  Salut !  ", user: "Admin" }));
 
     const received = (await reader.next(2)) as Message;
-    expect(received).toMatchObject({ user: "Camille", text: "Salut !", isOrganizer: false, isAdmin: false, authorId: user.id });
-    expect(received.id).toEqual(expect.any(Number));
+    expect(received).toMatchObject({ user: "Camille", text: "Salut !", isOrganizer: false, isAdmin: false });
     expect(await sender.next(2)).toEqual(received);
     expect(await app.prisma.cleanwalkChatMessage.findFirst()).toMatchObject({ userId: user.id, user: "Camille" });
   });
@@ -150,22 +149,5 @@ describe("cleanwalk chat (WebSocket)", () => {
     await here.next(2);
 
     expect(elsewhere.frames).toHaveLength(1);
-  });
-
-  it("removes a message deleted by an admin from open chats", async () => {
-    const { cleanwalk, hostCookie } = await setup();
-    const admin = await createUser(app, { role: "ADMIN" });
-    const chat = await connect(cleanwalk.id, hostCookie);
-    chat.ws.send(JSON.stringify({ text: "À supprimer" }));
-    const sent = (await chat.next(2)) as Message;
-
-    const res = await app.inject({
-      method: "DELETE",
-      url: `/admin/chat-messages/${sent.id}`,
-      headers: { cookie: await loginAsAdmin(app, admin.email!) },
-    });
-
-    expect(res.statusCode).toBe(200);
-    expect(await chat.next(3)).toEqual({ type: "deleted", id: sent.id });
   });
 });
