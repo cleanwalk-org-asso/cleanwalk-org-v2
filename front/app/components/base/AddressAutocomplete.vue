@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { formatSuggestion, type AddressSuggestion } from '~/composables/useAddressSearch'
 import type { SelectedAddress } from '~/composables/useCleanwalkForm'
+import { ADDRESS_COUNTRIES, type AddressCountry } from '~~/shared/addressCountries'
 
 const query = defineModel<string>('query', { default: '' })
 
 withDefaults(
   defineProps<{
     label?: string
-    placeholder?: string
   }>(),
-  { label: '', placeholder: 'Adresse, parc, plage, place...' },
+  { label: '' },
 )
 
 const emit = defineEmits<{ select: [address: SelectedAddress] }>()
@@ -21,7 +21,12 @@ const isOpen = ref(false)
 const selectedId = ref<string>()
 // Suggestion highlighted with the arrow keys, -1 for none.
 const activeIndex = ref(-1)
-const { suggestions, loading, failed, searchedText, withPlaces, search, searchPlaces } = useAddressSearch()
+const { country, autocomplete, suggestions, loading, failed, explicit, search, searchNow } = useAddressSearch()
+const countries = Object.entries(ADDRESS_COUNTRIES) as [AddressCountry, (typeof ADDRESS_COUNTRIES)[AddressCountry]][]
+
+const placeholder = computed(() =>
+  autocomplete.value ? 'Adresse, parc, plage, place...' : `Adresse en ${ADDRESS_COUNTRIES[country.value].label}, puis Entrée`,
+)
 
 watch(suggestions, () => (activeIndex.value = -1))
 
@@ -29,6 +34,15 @@ const onInput = () => {
   isOpen.value = true
   selectedId.value = undefined
   search(query.value)
+}
+
+const onCountryChange = () => {
+  selectedId.value = undefined
+  // Searches the text already typed in the new country.
+  if (query.value.trim().length >= 3) {
+    isOpen.value = true
+    if (autocomplete.value) search(query.value)
+  }
 }
 
 const selectSuggestion = (suggestion: AddressSuggestion) => {
@@ -52,7 +66,7 @@ const onEnter = () => {
     selectSuggestion(active)
   } else {
     isOpen.value = true
-    searchPlaces(query.value)
+    searchNow(query.value)
   }
 }
 
@@ -72,6 +86,15 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside, true))
       {{ label }}
     </label>
     <div class="flex overflow-hidden rounded-lg border border-secondary-content bg-base-100">
+      <select
+        v-model="country"
+        aria-label="Pays de l'adresse"
+        class="cursor-pointer bg-transparent pl-3 pr-1 text-sm font-medium text-strong outline-none"
+        @change="onCountryChange"
+      >
+        <option v-for="[code, info] in countries" :key="code" :value="code">{{ info.flag }} {{ code.toUpperCase() }}</option>
+      </select>
+      <span class="my-1.5 w-px bg-border" />
       <input
         :id="id"
         v-model="query"
@@ -91,14 +114,14 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside, true))
         @keydown.esc="isOpen = false"
       >
       <span class="my-1.5 w-px bg-border" />
-      <button type="button" class="flex items-center justify-center px-3 text-muted" aria-label="Rechercher l'adresse" @click="searchPlaces(query); isOpen = true">
+      <button type="button" class="flex items-center justify-center px-3 text-muted" aria-label="Rechercher l'adresse" @click="searchNow(query); isOpen = true">
         <span v-if="loading" class="loading loading-spinner loading-xs" />
         <IconSearch v-else :size="20" />
       </button>
     </div>
 
     <ul
-      v-if="isOpen && searchedText"
+      v-if="isOpen && query.trim()"
       :id="listId"
       role="listbox"
       class="absolute top-full right-0 left-0 z-1000 mt-1 max-h-72 overflow-y-auto rounded-lg bg-base-100 shadow-md"
@@ -124,21 +147,23 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside, true))
           </span>
         </button>
       </li>
-      <li v-if="!loading && failed" class="px-3 py-2.5 text-sm text-secondary-content italic">
+
+      <li v-if="query.trim().length < 3" class="px-3 py-2.5 text-sm text-secondary-content italic">
+        Tapez au moins 3 caractères.
+      </li>
+      <li v-else-if="!loading && failed" class="px-3 py-2.5 text-sm text-secondary-content italic">
         La recherche d'adresse ne répond pas, réessayez dans un instant.
       </li>
-      <li v-else-if="!loading && suggestions.length === 0 && searchedText.length >= 3 && withPlaces" class="px-3 py-2.5 text-sm text-secondary-content italic">
+      <li v-else-if="!loading && explicit && suggestions.length === 0" class="px-3 py-2.5 text-sm text-secondary-content italic">
         Aucun résultat. Essayez avec la ville, ou le nom d'un lieu proche.
       </li>
-      <!-- While typing, only addresses are searched: places are searched on request. -->
-      <li v-if="!loading && !withPlaces && searchedText.length >= 3" class="border-t border-border">
-        <button type="button" class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-primary hover:bg-base-200" @click="searchPlaces(query)">
+      <!-- Explicit search: places in a country with autocomplete, or anything in the others. -->
+      <li v-else-if="!loading && !explicit" class="border-t border-border first:border-t-0">
+        <button type="button" class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-primary hover:bg-base-200" @click="searchNow(query)">
           <IconSearch :size="16" class="shrink-0" />
-          <span>Chercher « {{ searchedText }} » comme lieu (parc, plage, place...) ou en Belgique</span>
+          <span v-if="autocomplete">Chercher « {{ query.trim() }} » comme lieu (parc, plage, place...)</span>
+          <span v-else>Chercher « {{ query.trim() }} » en {{ ADDRESS_COUNTRIES[country].label }}</span>
         </button>
-      </li>
-      <li v-else-if="searchedText.length < 3" class="px-3 py-2.5 text-sm text-secondary-content italic">
-        Tapez au moins 3 caractères.
       </li>
     </ul>
   </div>

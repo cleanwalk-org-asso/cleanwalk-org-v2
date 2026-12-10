@@ -1,4 +1,5 @@
 import type { GeocodeResult } from '~~/server/api/geocode.get'
+import { ADDRESS_COUNTRIES, DEFAULT_ADDRESS_COUNTRY, type AddressCountry } from '~~/shared/addressCountries'
 
 export type AddressSuggestion = GeocodeResult
 
@@ -9,22 +10,25 @@ const MIN_LENGTH = 3
 export const formatSuggestion = ({ label, detail }: AddressSuggestion) => (detail ? `${label}, ${detail}` : label)
 
 export function useAddressSearch() {
+  const country = ref<AddressCountry>(DEFAULT_ADDRESS_COUNTRY)
+  /** Whether suggestions come while typing; otherwise the search runs on Enter. */
+  const autocomplete = computed(() => ADDRESS_COUNTRIES[country.value].autocomplete)
   const suggestions = ref<AddressSuggestion[]>([])
   const loading = ref(false)
   const failed = ref(false)
   const searchedText = ref('')
-  // Whether the current suggestions include places (parks, beaches, Belgium).
-  const withPlaces = ref(false)
+  // Whether the current suggestions come from an explicit search (places, other countries).
+  const explicit = ref(false)
   let timeout: ReturnType<typeof setTimeout> | undefined
   let controller: AbortController | undefined
 
-  const fetchSuggestions = async (text: string, places = false) => {
+  const fetchSuggestions = async (text: string, isExplicit = false) => {
     // Only the latest search counts: an older, slower answer must not replace it.
     controller?.abort()
     searchedText.value = text.trim()
-    withPlaces.value = places
+    explicit.value = isExplicit
     failed.value = false
-    if (searchedText.value.length < MIN_LENGTH) {
+    if (searchedText.value.length < MIN_LENGTH || (!isExplicit && !autocomplete.value)) {
       suggestions.value = []
       loading.value = false
       return
@@ -34,7 +38,7 @@ export function useAddressSearch() {
     loading.value = true
     try {
       suggestions.value = await $fetch<AddressSuggestion[]>('/api/geocode', {
-        query: places ? { q: searchedText.value, places: 1 } : { q: searchedText.value },
+        query: { q: searchedText.value, country: country.value, ...(isExplicit ? { places: 1 } : {}) },
         signal: controller.signal,
       })
       loading.value = false
@@ -47,21 +51,30 @@ export function useAddressSearch() {
     }
   }
 
+  /** While typing. */
   const search = (text: string) => {
     clearTimeout(timeout)
     timeout = setTimeout(() => fetchSuggestions(text), DEBOUNCE_MS)
   }
 
-  /** Searches places too (parks, beaches, Belgium), right away: Enter, search button. */
-  const searchPlaces = (text: string) => {
+  /** Right away, with places too (Enter, search button). */
+  const searchNow = (text: string) => {
     clearTimeout(timeout)
     return fetchSuggestions(text, true)
   }
+
+  // Suggestions of another country are no longer valid.
+  watch(country, () => {
+    controller?.abort()
+    suggestions.value = []
+    searchedText.value = ''
+    loading.value = false
+  })
 
   onUnmounted(() => {
     clearTimeout(timeout)
     controller?.abort()
   })
 
-  return { suggestions, loading, failed, searchedText, withPlaces, search, searchPlaces }
+  return { country, autocomplete, suggestions, loading, failed, searchedText, explicit, search, searchNow }
 }
