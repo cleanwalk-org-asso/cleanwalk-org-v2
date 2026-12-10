@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { TOKEN_TTL_SEC, userKey } from "../src/utils/crypro.js";
 import { sendMail } from "../src/utils/mailer.js";
 import { buildTestApp, createUser, loginAsUser, resetState, type App } from "./helpers.js";
 
@@ -14,6 +15,11 @@ describe("password reset", () => {
   const forgot = (email: string) => app.inject({ method: "POST", url: "/auth/forgot-password", payload: { email } });
   const reset = (token: string, password: string) =>
     app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, password } });
+
+  /** Makes the last link look more than a minute old. */
+  async function skipCooldown(userId: number) {
+    await app.redis.expire(userKey(userId), TOKEN_TTL_SEC - 61);
+  }
 
   /** The token from the link of the last email sent. */
   function tokenFromLastEmail() {
@@ -67,11 +73,45 @@ describe("password reset", () => {
 
     await forgot(user.email!);
     const oldToken = tokenFromLastEmail();
+    await skipCooldown(user.id);
     await forgot(user.email!);
     const newToken = tokenFromLastEmail();
 
     expect((await reset(oldToken, "new-password")).statusCode).toBe(400);
     expect((await reset(newToken, "new-password")).statusCode).toBe(200);
+  });
+
+  it("tells how long the link is valid", async () => {
+    const user = await createUser(app);
+
+    await forgot(user.email!);
+
+    const { html, text } = vi.mocked(sendMail).mock.lastCall![0] as { html: string; text: string };
+    expect(html).toContain("expirera dans 30 minutes");
+    expect(text).toContain("expirera dans 30 minutes");
+  });
+
+  it("sends at most one email a minute to the same account", async () => {
+    const user = await createUser(app);
+
+    await forgot(user.email!);
+    const firstToken = tokenFromLastEmail();
+    const again = await forgot(user.email!);
+
+    expect(again.statusCode).toBe(200);
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    // The first link still works.
+    expect((await reset(firstToken, "new-password")).statusCode).toBe(200);
+  });
+
+  it("is rate limited to 5 requests per IP every 15 minutes", async () => {
+    for (let i = 0; i < 5; i++) {
+      expect((await forgot(`nobody${i}@example.test`)).statusCode).toBe(200);
+    }
+
+    const res = await forgot("nobody@example.test");
+
+    expect(res.statusCode).toBe(429);
   });
 
   it("refuses an invented token", async () => {

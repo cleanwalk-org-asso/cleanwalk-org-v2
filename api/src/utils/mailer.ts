@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { TOKEN_TTL_SEC } from './crypro.js';
 
 // Create a transporter using the fake SMTP server (MailHog)
 const transporter = nodemailer.createTransport({
@@ -44,6 +45,7 @@ export async function sendMail({ to, subject, text, html }: SendMailOptions) {
  * Generate a password reset email with JWT token
  */
 export function generatePasswordResetEmail(email: string, resetToken: string) {
+  const validity = `${TOKEN_TTL_SEC / 60} minutes`;
   const resetUrl = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
 
   const html = `
@@ -51,7 +53,7 @@ export function generatePasswordResetEmail(email: string, resetToken: string) {
     <p>Vous avez demandé à réinitialiser votre mot de passe. Cliquez sur le lien ci-dessous pour définir un nouveau mot de passe :</p>
     <p><a href="${resetUrl}">Réinitialiser mon mot de passe</a></p>
     <p>Si vous n'avez pas demandé cette réinitialisation, vous pouvez ignorer cet email.</p>
-    <p>Le lien expirera dans 1 heure.</p>
+    <p>Le lien expirera dans ${validity}.</p>
   `;
 
   const text = `
@@ -63,7 +65,7 @@ export function generatePasswordResetEmail(email: string, resetToken: string) {
     
     Si vous n'avez pas demandé cette réinitialisation, vous pouvez ignorer cet email.
     
-    Le lien expirera dans 1 heure.
+    Le lien expirera dans ${validity}.
   `;
 
   return {
