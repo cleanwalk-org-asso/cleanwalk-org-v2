@@ -104,9 +104,5 @@ export default defineNuxtConfig({
     '/carte': { redirect: '/cleanwalks' },
     '/ajouter': { redirect: '/ajouter/cleanwalk' },
     '/decouvrir': { redirect: '/associations' },
-    // Remplace le proxy qui était assuré par nginx.
-    '/nominatim/**': {
-      proxy: 'https://nominatim.openstreetmap.org/**',
-    },
   },
 })

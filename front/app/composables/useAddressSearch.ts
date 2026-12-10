@@ -1,76 +1,48 @@
-import { MAP_BOUNDS } from '@/services/mapBounds'
+import type { GeocodeResult } from '~~/server/api/geocode.get'
 
-export interface AddressSuggestion {
-  place_id: number
-  osm_id: number
-  display_name: string
-  lat: string
-  lon: string
-  address?: {
-    house_number?: string
-    road?: string
-    city?: string
-    town?: string
-    village?: string
-    municipality?: string
-    postcode?: string
-    public_building?: string
-  }
-}
+export type AddressSuggestion = GeocodeResult
 
-const NOMINATIM_URL = 'https://nominatim.openstreetmap.org'
-const DEBOUNCE_MS = 300
+const DEBOUNCE_MS = 250
 const MIN_LENGTH = 3
 
-export const getSuggestionCity = ({ address }: AddressSuggestion) =>
-  address?.city || address?.town || address?.village || address?.municipality || ''
-
-export const formatSuggestion = (suggestion: AddressSuggestion) => {
-  const { address } = suggestion
-  if (!address) return suggestion.display_name
-
-  return [address.house_number, address.road, address.public_building, getSuggestionCity(suggestion), address.postcode]
-    .filter(Boolean)
-    .join(', ')
-}
+/** The address saved with the cleanwalk and shown in the field once chosen. */
+export const formatSuggestion = ({ label, detail }: AddressSuggestion) => (detail ? `${label}, ${detail}` : label)
 
 export function useAddressSearch() {
   const suggestions = ref<AddressSuggestion[]>([])
   const loading = ref(false)
+  const failed = ref(false)
   const searchedText = ref('')
+  // Whether the current suggestions include places (parks, beaches, Belgium).
+  const withPlaces = ref(false)
   let timeout: ReturnType<typeof setTimeout> | undefined
+  let controller: AbortController | undefined
 
-  const fetchSuggestions = async (text: string) => {
-    searchedText.value = text
-    if (text.length < MIN_LENGTH) {
+  const fetchSuggestions = async (text: string, places = false) => {
+    // Only the latest search counts: an older, slower answer must not replace it.
+    controller?.abort()
+    searchedText.value = text.trim()
+    withPlaces.value = places
+    failed.value = false
+    if (searchedText.value.length < MIN_LENGTH) {
       suggestions.value = []
+      loading.value = false
       return
     }
 
+    controller = new AbortController()
     loading.value = true
     try {
-      const params = new URLSearchParams({
-        format: 'json',
-        'accept-language': 'fr',
-        addressdetails: '1',
-        limit: '5',
-        countrycodes: 'fr,be',
-        // Écarte les DOM-TOM, que la carte ne montre pas.
-        viewbox: `${MAP_BOUNDS.west},${MAP_BOUNDS.north},${MAP_BOUNDS.east},${MAP_BOUNDS.south}`,
-        bounded: '1',
-        q: text,
+      suggestions.value = await $fetch<AddressSuggestion[]>('/api/geocode', {
+        query: places ? { q: searchedText.value, places: 1 } : { q: searchedText.value },
+        signal: controller.signal,
       })
-      const response = await fetch(`${NOMINATIM_URL}/search?${params}`)
-      if (!response.ok) throw new Error('Network response was not ok')
-
-      const results = (await response.json()) as AddressSuggestion[]
-      suggestions.value = results.filter(
-        (item, index) => results.findIndex((other) => other.display_name === item.display_name) === index,
-      )
+      loading.value = false
     } catch (error) {
+      if ((error as Error).name === 'AbortError' || controller.signal.aborted) return
       console.error('Error fetching suggestions:', error)
       suggestions.value = []
-    } finally {
+      failed.value = true
       loading.value = false
     }
   }
@@ -80,7 +52,16 @@ export function useAddressSearch() {
     timeout = setTimeout(() => fetchSuggestions(text), DEBOUNCE_MS)
   }
 
-  onUnmounted(() => clearTimeout(timeout))
+  /** Searches places too (parks, beaches, Belgium), right away: Enter, search button. */
+  const searchPlaces = (text: string) => {
+    clearTimeout(timeout)
+    return fetchSuggestions(text, true)
+  }
 
-  return { suggestions, loading, searchedText, search }
+  onUnmounted(() => {
+    clearTimeout(timeout)
+    controller?.abort()
+  })
+
+  return { suggestions, loading, failed, searchedText, withPlaces, search, searchPlaces }
 }
