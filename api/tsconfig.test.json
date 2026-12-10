@@ -1,0 +1,10 @@
+{
+  // Type-checks the tests (the build only compiles src). Run by `npm run test:types`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "ESNext",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

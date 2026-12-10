@@ -32,6 +32,25 @@ npm start
 
 ---
 
+## 🧪 Tests
+
+Vitest + `app.inject()` de Fastify. Les tests tournent contre un vrai Postgres 18 et un Redis
+démarrés automatiquement dans Docker par Testcontainers (Docker doit tourner), avec les
+migrations Prisma appliquées. Les emails sont simulés. Aucun `.env` n'est nécessaire.
+
+```bash
+npm test               # tous les tests
+npm run test:watch     # relance à chaque modification
+npm run test:coverage  # avec la couverture de code
+npm run test:types     # vérifie les types des fichiers de test
+```
+
+Les tests sont dans `test/`. `test/helpers.ts` fournit l'app (`buildTestApp`), la remise à
+zéro de la base entre deux tests (`resetState`), la création d'utilisateurs (`createUser`,
+mot de passe `PASSWORD`) et la connexion (`loginAsUser`, `loginAsAdmin`).
+
+---
+
 ## 🛠 Commandes Prisma (via npm scripts)
 
 ### Générer le client Prisma
