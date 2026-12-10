@@ -188,9 +188,11 @@ export async function deleteArticle(
       return reply.status(404).send({ message: 'Article not found' });
     }
 
-    await prisma.article.delete({
-      where: { id: articleId }
-    });
+    // The category links have no ON DELETE CASCADE: delete them first, or Postgres refuses.
+    await prisma.$transaction([
+      prisma.categoryArticle.deleteMany({ where: { articleId } }),
+      prisma.article.delete({ where: { id: articleId } }),
+    ]);
 
     return reply.send({ message: 'Article deleted successfully' });
   } catch (error) {

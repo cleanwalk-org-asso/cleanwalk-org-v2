@@ -76,3 +76,34 @@ export async function loginAsAdmin(app: App, email: string, password = PASSWORD)
   if (res.statusCode !== 200) throw new Error(`Admin login failed: ${res.statusCode} ${res.body}`);
   return cookieHeader(res);
 }
+
+const DAY = 24 * 60 * 60 * 1000;
+
+/** A date `days` days from now (negative for the past). */
+export function daysFromNow(days: number) {
+  return new Date(Date.now() + days * DAY);
+}
+
+/** Creates a cleanwalk hosted by `hostId`, starting in 7 days unless told otherwise. */
+export async function createCleanwalk(
+  app: App,
+  hostId: number,
+  data: { name?: string; dateBegin?: Date; duration?: number; participantCountPublic?: boolean } = {},
+) {
+  counter += 1;
+  const city = await app.prisma.city.upsert({ where: { id: 1 }, update: {}, create: { name: "Lyon" } });
+  return app.prisma.cleanwalk.create({
+    data: {
+      name: data.name ?? `Cleanwalk ${counter}`,
+      posLat: 45.76,
+      posLong: 4.83,
+      dateBegin: data.dateBegin ?? daysFromNow(7),
+      duration: data.duration ?? 120,
+      description: "",
+      address: "Quai Claude Bernard",
+      participantCountPublic: data.participantCountPublic ?? false,
+      cityId: city.id,
+      participants: { create: { userId: hostId, nbPerson: 1, isHost: true } },
+    },
+  });
+}

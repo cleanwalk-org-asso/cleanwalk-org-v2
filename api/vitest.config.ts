@@ -16,13 +16,12 @@ export default defineConfig({
       exclude: ["src/index.ts", "src/**/*.d.ts"],
       reporter: ["text", "json-summary"],
       reportOnFailure: true,
-      // Floor just under the current coverage: a change that lowers it fails the
-      // tests. Raise these numbers as tests are added.
+      // Minimum coverage: a change that drops under it fails the tests.
       thresholds: {
-        statements: 41,
-        branches: 28,
-        functions: 39,
-        lines: 41,
+        statements: 60,
+        branches: 60,
+        functions: 60,
+        lines: 60,
       },
     },
   },
