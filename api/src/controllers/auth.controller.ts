@@ -8,6 +8,7 @@ import { hashToken, generateOpaqueToken, tokenKey, userKey, TOKEN_TTL_SEC } from
 
 const ACCESS_TOKEN_MAX_AGE = 60 * 60; // 1 heure en secondes
 const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30; // 30 jours en secondes
+const RESET_EMAIL_COOLDOWN_SEC = 60;
 
 export async function registerUser(
   req: FastifyRequest<{ Body: CreateUserInput }>,
@@ -249,6 +250,11 @@ export async function forgetPassword(request: FastifyRequest, reply: FastifyRepl
   const neutral = { message: "Si un compte existe avec cet email, un lien de réinitialisation sera envoyé." };
 
   if (!user) return reply.send(neutral);
+
+  // One email per account per minute, whatever the IP: a link sent less than a minute ago
+  // still has more than TOKEN_TTL_SEC - RESET_EMAIL_COOLDOWN_SEC seconds to live.
+  const ttl = await redis.ttl(userKey(user.id));
+  if (ttl > TOKEN_TTL_SEC - RESET_EMAIL_COOLDOWN_SEC) return reply.send(neutral);
 
   // Révoquer un éventuel ancien token
   const oldHash = await redis.get(userKey(user.id));

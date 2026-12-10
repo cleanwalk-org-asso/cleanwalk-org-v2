@@ -69,9 +69,16 @@ export default async function authRoutes(app: FastifyInstance) {
 
   // Route pour demander la réinitialisation du mot de passe
 
+  // Each request sends an email: limited per IP here, and per account in the controller.
   app.post("/forgot-password", {
     schema: {
       body: ForgotPasswordSchema,
+    },
+    config: {
+      rateLimit: {
+        max: 5,
+        timeWindow: '15 minutes',
+      },
     },
   }, forgetPassword);
 

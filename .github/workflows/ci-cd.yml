@@ -25,7 +25,9 @@ env:
   REGISTRY: ghcr.io/cleanwalk-org-asso/cleanwalk-org-v2
 
 jobs:
-  # Node versions match each app's Dockerfile. The API has no tests yet, so it is only built.
+  # Node versions match each app's Dockerfile. The API tests start Postgres and Redis
+  # containers through Testcontainers, using the runner's Docker, and fail when the
+  # coverage drops under the thresholds of api/vitest.config.ts.
   checks:
     name: checks (${{ matrix.app }})
     if: github.event_name == 'pull_request'
@@ -39,7 +41,7 @@ jobs:
             run: npm run lint && npm run build
           - app: api
             node: "22"
-            run: DATABASE_URL=none npx prisma generate && npm run build
+            run: DATABASE_URL=none npx prisma generate && npm run build && npm run test:types && npm run test:coverage
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -51,6 +53,11 @@ jobs:
         run: npm ci
       - working-directory: ${{ matrix.app }}
         run: ${{ matrix.run }}
+      # Shown on the run's summary page, also when the thresholds are not met.
+      - name: Coverage summary
+        if: matrix.app == 'api' && !cancelled() && hashFiles('api/coverage/coverage-summary.json') != ''
+        working-directory: api
+        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
 
   # Fails only on fixable CRITICAL vulnerabilities.
   trivy-scan-repo:

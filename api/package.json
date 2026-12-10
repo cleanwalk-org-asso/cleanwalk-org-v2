@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:types": "tsc -p tsconfig.test.json",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/index.js",
     "dev": "tsx watch src/index.ts",
@@ -45,21 +48,28 @@
     "undici": "^7.13.0"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/redis": "^12.2.2",
     "@types/aws4": "^1.11.6",
     "@types/bcrypt": "^6.0.0",
     "@types/node": "^24.1.0",
     "@types/nodemailer": "^6.4.17",
     "@types/socket.io": "^3.0.1",
     "@types/ws": "^8.18.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "pino-pretty": "^13.0.0",
     "prisma": "^7.2.0",
+    "testcontainers": "^12.2.2",
     "tsx": "^4.20.3",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^5.1.2"
   },
   "allowScripts": {
     "@prisma/engines@7.10.1": true,
     "prisma@7.10.1": true,
-    "esbuild@0.27.4": true,
-    "bcrypt@6.0.0": true
+    "esbuild@0.27.2": true,
+    "bcrypt@6.0.0": true,
+    "ssh2": false,
+    "protobufjs": false
   }
 }
