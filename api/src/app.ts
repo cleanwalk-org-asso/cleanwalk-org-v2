@@ -20,6 +20,7 @@ import oauthPlugin from '@fastify/oauth2';
 import adminRoutes from "./routes/admin.route.js";
 import fastifyRedis from '@fastify/redis';
 import rateLimit from '@fastify/rate-limit'
+import legalPageRoutes from "./routes/legalPage.route.js";
 import { cleanwalkChatRoutes } from "./routes/cleanwalkChat.route.js";
 
 export type BuildAppOptions = {
@@ -119,6 +120,7 @@ export async function buildApp({ logger = defaultLogger }: BuildAppOptions = {})
   server.register(articleRoutes, { prefix: '/articles' });
   server.register(uploadRoutes, { prefix: '/upload' });
   server.register(adminRoutes, { prefix: '/admin' });
+  server.register(legalPageRoutes, { prefix: '/legal-pages' });
   server.register(s3Plugin);
   await server.register(cleanwalkChatRoutes);
 

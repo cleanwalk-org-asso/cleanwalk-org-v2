@@ -29,6 +29,7 @@ model User {
   organization   Organization?
   refreshTokens  RefreshToken[]
   chatMessages   CleanwalkChatMessage[]
+  legalPages     LegalPage[]
 }
 
 model Organization {
@@ -136,4 +137,16 @@ enum UserRole {
   USER
   ADMIN
   ASSOCIATION
+}
+
+// Pages légales du site (mentions légales, CGU, confidentialité), modifiées depuis l'admin.
+// Les pages existent dès la migration : l'API ne permet que de les modifier.
+model LegalPage {
+  slug        String   @id
+  title       String
+  // Markdown, rendu par le front.
+  content     String
+  updatedAt   DateTime @updatedAt
+  updatedById Int?
+  updatedBy   User?    @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 }
