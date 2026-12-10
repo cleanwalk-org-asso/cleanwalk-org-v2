@@ -25,9 +25,7 @@ env:
   REGISTRY: ghcr.io/cleanwalk-org-asso/cleanwalk-org-v2
 
 jobs:
-  # Node versions match each app's Dockerfile. The API tests start Postgres and Redis
-  # containers through Testcontainers, using the runner's Docker, and fail when the
-  # coverage drops under the thresholds of api/vitest.config.ts.
+  # Node versions match each app's Dockerfile.
   checks:
     name: checks (${{ matrix.app }})
     if: github.event_name == 'pull_request'
@@ -41,7 +39,7 @@ jobs:
             run: npm run lint && npm run build
           - app: api
             node: "22"
-            run: DATABASE_URL=none npx prisma generate && npm run build && npm run test:types && npm run test:coverage
+            run: DATABASE_URL=none npx prisma generate && npm run build
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -53,11 +51,58 @@ jobs:
         run: npm ci
       - working-directory: ${{ matrix.app }}
         run: ${{ matrix.run }}
-      # Shown on the run's summary page, also when the thresholds are not met.
-      - name: Coverage summary
-        if: matrix.app == 'api' && !cancelled() && hashFiles('api/coverage/coverage-summary.json') != ''
+
+  # Starts Postgres and Redis containers through Testcontainers, using the runner's
+  # Docker. Fails when coverage drops under the thresholds of api/vitest.config.ts.
+  tests-api:
+    name: tests (api)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write # coverage comment
+    defaults:
+      run:
         working-directory: api
-        run: node scripts/coverage-summary.mjs >> "$GITHUB_STEP_SUMMARY"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci
+      - run: DATABASE_URL=none npx prisma generate
+      - name: Type check
+        run: npm run test:types
+      - name: Tests and coverage
+        run: npm run test:coverage
+      # Written also when the tests or the thresholds fail, to see what is missing.
+      - name: Coverage report
+        id: coverage
+        if: ${{ !cancelled() && hashFiles('api/coverage/coverage-summary.json') != '' }}
+        run: |
+          node scripts/coverage-summary.mjs > coverage/report.md
+          cat coverage/report.md >> "$GITHUB_STEP_SUMMARY"
+      # One comment per PR, updated on each push. Skipped for PRs from forks, whose
+      # token cannot write comments; never fails the job.
+      - name: Coverage comment
+        if: ${{ !cancelled() && steps.coverage.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          marker='<!-- api-coverage -->'
+          body="$marker"$'\n'"$(cat coverage/report.md)"$'\n\n'"<sub>Commit ${SHA:0:7}</sub>"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
 
   # Fails only on fixable CRITICAL vulnerabilities.
   trivy-scan-repo:
