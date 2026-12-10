@@ -1,10 +1,9 @@
 import { FastifyInstance } from "fastify";
 import websocket from "@fastify/websocket";
-import { CleanwalkChatController } from "../controllers/cleanwalkChat.controller.js";
 
 export async function cleanwalkChatRoutes(fastify: FastifyInstance) {
-  // 📡 On instancie le contrôleur avec accès à fastify
-  const controller = new CleanwalkChatController(fastify);
+  // Le contrôleur est créé dans app.ts : l'admin s'en sert aussi pour retirer un message supprimé.
+  const controller = fastify.chat;
 
   // 🔌 On enregistre le support WebSocket (version GitHub ou future v6)
   await fastify.register(websocket);

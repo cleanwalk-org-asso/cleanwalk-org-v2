@@ -1,4 +1,5 @@
 import "fastify";
+import type { CleanwalkChatController } from "../controllers/cleanwalkChat.controller.js";
 
 export interface AuthenticatedUser {
   id: number;
@@ -18,5 +19,6 @@ declare module "fastify" {
     requireAdmin: any;
     verifyAdmin: (req: FastifyRequest) => Promise<boolean>;
     getUserId: (req: FastifyRequest, reply: FastifyReply) => Promise<string>;
+    chat: CleanwalkChatController;
   }
 }

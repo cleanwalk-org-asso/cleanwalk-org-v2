@@ -30,6 +30,7 @@ model User {
   refreshTokens  RefreshToken[]
   chatMessages   CleanwalkChatMessage[]
   legalPages     LegalPage[]
+  chatReports    ChatMessageReport[]
 }
 
 model Organization {
@@ -71,6 +72,21 @@ model CleanwalkChatMessage {
   createdAt    DateTime  @default(now())
   cleanwalk    Cleanwalk @relation(fields: [cleanwalkId], references: [id], onDelete: Cascade)
   author       User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reports      ChatMessageReport[]
+}
+
+// Signalement d'un message du chat par un utilisateur, traité depuis l'admin.
+// Un même utilisateur ne signale un message qu'une fois.
+model ChatMessageReport {
+  id         Int                  @id @default(autoincrement())
+  messageId  Int
+  reporterId Int
+  reason     String?
+  createdAt  DateTime             @default(now())
+  message    CleanwalkChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter   User                 @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, reporterId])
 }
 
 model CleanwalkUser {
