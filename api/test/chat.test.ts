@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { buildTestApp, createCleanwalk, createUser, loginAsUser, resetState, type App } from "./helpers.js";
 
-type Message = { user: string; text: string; avatar?: string; date: string; isOrganizer: boolean };
+type Message = { user: string; text: string; avatar?: string; date: string; isOrganizer: boolean; isAdmin: boolean };
 
 describe("cleanwalk chat (WebSocket)", () => {
   let app: App;
@@ -55,7 +55,7 @@ describe("cleanwalk chat (WebSocket)", () => {
     sender.ws.send(JSON.stringify({ text: "  Salut !  ", user: "Admin" }));
 
     const received = (await reader.next(2)) as Message;
-    expect(received).toMatchObject({ user: "Camille", text: "Salut !", isOrganizer: false });
+    expect(received).toMatchObject({ user: "Camille", text: "Salut !", isOrganizer: false, isAdmin: false });
     expect(await sender.next(2)).toEqual(received);
     expect(await app.prisma.cleanwalkChatMessage.findFirst()).toMatchObject({ userId: user.id, user: "Camille" });
   });
@@ -67,6 +67,16 @@ describe("cleanwalk chat (WebSocket)", () => {
     chat.ws.send(JSON.stringify({ text: "Rendez-vous à 10 h" }));
 
     expect(await chat.next(2)).toMatchObject({ user: "Asso du Rhône", isOrganizer: true });
+  });
+
+  it("flags an admin's messages", async () => {
+    const { cleanwalk } = await setup();
+    const admin = await createUser(app, { role: "ADMIN", name: "Modération" });
+    const chat = await connect(cleanwalk.id, await loginAsUser(app, admin.email!));
+
+    chat.ws.send(JSON.stringify({ text: "Restez courtois" }));
+
+    expect(await chat.next(2)).toMatchObject({ user: "Modération", isAdmin: true, isOrganizer: false });
   });
 
   it("lets a visitor without a session read but not write", async () => {

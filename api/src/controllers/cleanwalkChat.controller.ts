@@ -10,6 +10,7 @@ interface ChatMessagePayload {
   avatar?: string;
   date: string;
   isOrganizer: boolean;
+  isAdmin: boolean;
 }
 
 interface StoredMessage {
@@ -18,14 +19,14 @@ interface StoredMessage {
   avatar: string | null;
   userId: number | null;
   createdAt: Date;
-  author: { name: string; profilePicture: string | null; deletedAt: Date | null } | null;
+  author: { name: string; profilePicture: string | null; deletedAt: Date | null; role: string } | null;
 }
 
 interface Room {
   clients: Set<WebSocket>;
 }
 
-const authorSelect = { select: { name: true, profilePicture: true, deletedAt: true } } as const;
+const authorSelect = { select: { name: true, profilePicture: true, deletedAt: true, role: true } } as const;
 
 function toPayload(msg: StoredMessage, hostId: number | null, censor: (text: string) => string): ChatMessagePayload {
   // Nom et photo à jour si l'auteur existe encore, sinon ceux enregistrés avec le message.
@@ -38,6 +39,8 @@ function toPayload(msg: StoredMessage, hostId: number | null, censor: (text: str
     avatar: (author ? author.profilePicture : msg.avatar) ?? undefined,
     date: msg.createdAt.toISOString(),
     isOrganizer: msg.userId !== null && msg.userId === hostId,
+    // Rôle actuel de l'auteur : un compte supprimé ou qui n'est plus admin n'est plus signalé.
+    isAdmin: author?.role === "ADMIN",
   };
 }
 
