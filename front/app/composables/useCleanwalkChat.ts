@@ -1,4 +1,6 @@
 export interface ChatMessage {
+  id: number
+  authorId: number | null
   user: string
   avatar?: string
   text: string
@@ -29,6 +31,11 @@ export function useCleanwalkChat(cleanwalkId: string) {
       const payload = JSON.parse(event.data)
       if (payload?.type === 'history' && Array.isArray(payload.messages)) {
         messages.value = payload.messages
+        return
+      }
+      // Message supprimé par la modération
+      if (payload?.type === 'deleted') {
+        messages.value = messages.value.filter((message) => message.id !== payload.id)
         return
       }
       messages.value.push(payload)
