@@ -4,6 +4,7 @@ export interface ChatMessage {
   text: string
   date?: string
   isOrganizer?: boolean
+  isAdmin?: boolean
 }
 
 export function useCleanwalkChat(cleanwalkId: string) {

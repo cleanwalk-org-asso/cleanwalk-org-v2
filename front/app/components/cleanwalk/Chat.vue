@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { ChatMessage } from '~/composables/useCleanwalkChat'
+
 const props = defineProps<{ cleanwalkId: string }>()
 
 const route = useRoute()
@@ -34,6 +36,13 @@ watch(
   },
 )
 
+// Un admin est signalé en rouge, même s'il organise la cleanwalk.
+const messageStyle = (message: ChatMessage) => {
+  if (message.isAdmin) return { box: 'border-error/60 bg-error/15', name: 'text-error-content' }
+  if (message.isOrganizer) return { box: 'border-accent/60 bg-accent/15', name: 'text-accent-content' }
+  return { box: 'border-border bg-neutral', name: 'text-muted' }
+}
+
 const send = () => {
   if (!newMessage.value.trim()) return
   forceScroll = true
@@ -50,12 +59,15 @@ const send = () => {
         v-for="(message, index) in messages"
         :key="index"
         class="flex flex-col gap-1.5 rounded-lg border px-3 py-2"
-        :class="message.isOrganizer ? 'border-accent/60 bg-accent/15' : 'border-border bg-neutral'"
+        :class="messageStyle(message).box"
       >
-        <div class="flex items-center gap-2 text-xs font-semibold" :class="message.isOrganizer ? 'text-accent-content' : 'text-muted'">
+        <div class="flex items-center gap-2 text-xs font-semibold" :class="messageStyle(message).name">
           <BaseAvatar :src="message.avatar" :alt="message.user" class="size-6" />
           {{ message.user }}
-          <span v-if="message.isOrganizer" class="rounded-full bg-accent px-2 py-0.5 text-[0.625rem] font-bold tracking-wide text-accent-content uppercase">
+          <span v-if="message.isAdmin" class="rounded-full bg-error px-2 py-0.5 text-[0.625rem] font-bold tracking-wide text-error-content uppercase">
+            Admin
+          </span>
+          <span v-else-if="message.isOrganizer" class="rounded-full bg-accent px-2 py-0.5 text-[0.625rem] font-bold tracking-wide text-accent-content uppercase">
             Organisateur
           </span>
         </div>
