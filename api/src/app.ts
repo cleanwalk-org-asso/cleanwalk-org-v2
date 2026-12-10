@@ -24,6 +24,8 @@ import legalPageRoutes from "./routes/legalPage.route.js";
 import { cleanwalkChatRoutes } from "./routes/cleanwalkChat.route.js";
 import { CleanwalkChatController } from "./controllers/cleanwalkChat.controller.js";
 
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
 export type BuildAppOptions = {
   /** Pino options, or false to turn logging off (tests). */
   logger?: FastifyServerOptions["logger"];
@@ -52,7 +54,9 @@ export async function buildApp({ logger = defaultLogger }: BuildAppOptions = {})
     allowedHeaders: ["Content-Type", "Authorization"],
   });
 
-  server.register(multipart);
+  // Par défaut la limite est celle du corps de requête (1 Mo) : trop peu pour une photo de téléphone.
+  // L'image est ensuite réduite et convertie en WebP avant d'être stockée.
+  server.register(multipart, { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
   server.register(prismaPlugin);
   server.register(profanityPlugin);
   server.register(swagger, {

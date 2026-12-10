@@ -14,13 +14,31 @@ export async function uploadFileController(request: FastifyRequest, reply: Fasti
     return reply.status(400).send({ error: "Aucun fichier n'a été envoyé" });
   }
 
-  const buffer = await file.toBuffer();
+  if (!file.mimetype.startsWith('image/')) {
+    return reply.status(400).send({ error: "Le fichier doit être une image" });
+  }
+
+  let buffer: Buffer;
+  try {
+    buffer = await file.toBuffer();
+  } catch (err) {
+    if (err instanceof request.server.multipartErrors.RequestFileTooLargeError) {
+      return reply.status(413).send({ error: "L'image dépasse 10 Mo" });
+    }
+    throw err;
+  }
 
   // Traitement de l'image : conversion WebP + resize
-  const processedBuffer = await sharp(buffer)
-    .resize(1200, 800, { fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 80 })
-    .toBuffer();
+  let processedBuffer: Buffer;
+  try {
+    processedBuffer = await sharp(buffer)
+      .rotate() // applique l'orientation EXIF des photos de téléphone avant de la retirer
+      .resize(1200, 800, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer();
+  } catch {
+    return reply.status(400).send({ error: "Image illisible ou format non pris en charge" });
+  }
 
   // Récupération du champ "folder" (optionnel)
   let folder = '';

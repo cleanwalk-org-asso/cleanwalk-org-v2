@@ -25,19 +25,68 @@ describe("articles, cities and associations", () => {
         method: "POST",
         url: "/articles",
         headers: { cookie },
-        payload: { title: "Bien trier", authorId: user.id, description: "Les bases", content: "{}", categoryIds: [1] },
+        payload: { title: "Bien trier", description: "Les bases", content: "## Intro\n\n![Tri](https://cdn.test/articles/a.webp)", categoryIds: [1] },
       });
       const id = created.json().id;
       const updated = await app.inject({ method: "PUT", url: `/articles/${id}`, headers: { cookie }, payload: { title: "Bien trier ses déchets", categoryIds: [2] } });
-      const one = await app.inject({ method: "GET", url: `/articles/${id}` });
-      const list = await app.inject({ method: "GET", url: "/articles" });
+      const one = await app.inject({ method: "GET", url: `/articles/${id}`, headers: { cookie } });
+      const list = await app.inject({ method: "GET", url: "/articles", headers: { cookie } });
       const deleted = await app.inject({ method: "DELETE", url: `/articles/${id}`, headers: { cookie } });
-      const gone = await app.inject({ method: "GET", url: `/articles/${id}` });
+      const gone = await app.inject({ method: "GET", url: `/articles/${id}`, headers: { cookie } });
 
       expect([created.statusCode, updated.statusCode, deleted.statusCode]).toEqual([201, 200, 200]);
-      expect(one.json()).toMatchObject({ title: "Bien trier ses déchets", categoryIds: [2], author: { id: user.id, name: "Équipe Cleanwalk" } });
+      expect(one.json()).toMatchObject({
+        title: "Bien trier ses déchets",
+        content: "## Intro\n\n![Tri](https://cdn.test/articles/a.webp)",
+        published: false,
+        categoryIds: [2],
+        author: { id: user.id, name: "Équipe Cleanwalk" },
+      });
       expect(list.json()[0]).toMatchObject({ categories: ["Événements"], published: false });
       expect(gone.statusCode).toBe(404);
+    });
+
+    it("are signed by the admin who writes them, whatever authorId says", async () => {
+      const { user, cookie } = await admin();
+      const other = await createUser(app, { role: "ASSOCIATION" });
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/articles",
+        headers: { cookie },
+        payload: { title: "Signé", authorId: other.id, description: "", content: "Texte" },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(await app.prisma.article.findUnique({ where: { id: res.json().id } })).toMatchObject({ authorId: user.id });
+    });
+
+    it("hide drafts from everyone but admins", async () => {
+      const { user, cookie } = await admin();
+      const draft = await app.prisma.article.create({ data: { title: "Brouillon", authorId: user.id, description: "", content: "", published: false } });
+      await app.prisma.article.create({ data: { title: "Publié", authorId: user.id, description: "", content: "", published: true } });
+
+      const publicList = await app.inject({ method: "GET", url: "/articles" });
+      const publicOne = await app.inject({ method: "GET", url: `/articles/${draft.id}` });
+      const adminList = await app.inject({ method: "GET", url: "/articles", headers: { cookie } });
+      const adminOne = await app.inject({ method: "GET", url: `/articles/${draft.id}`, headers: { cookie } });
+
+      expect(publicList.json().map((a: { title: string }) => a.title)).toEqual(["Publié"]);
+      expect(publicOne.statusCode).toBe(404);
+      expect(adminList.json()).toHaveLength(2);
+      expect(adminOne.json()).toMatchObject({ title: "Brouillon", published: false });
+    });
+
+    it("can remove their preview picture", async () => {
+      const { user, cookie } = await admin();
+      const article = await app.prisma.article.create({
+        data: { title: "Avec image", authorId: user.id, description: "", content: "", published: true, previewPicture: "https://cdn.test/a.webp" },
+      });
+
+      const res = await app.inject({ method: "PUT", url: `/articles/${article.id}`, headers: { cookie }, payload: { previewPicture: null } });
+
+      expect(res.statusCode).toBe(200);
+      expect(await app.prisma.article.findUnique({ where: { id: article.id } })).toMatchObject({ previewPicture: null });
     });
 
     it("are listed newest first", async () => {
@@ -58,7 +107,7 @@ describe("articles, cities and associations", () => {
         method: "POST",
         url: "/articles",
         headers: { cookie },
-        payload: { title: "Pub", authorId: user.id, description: "", content: "{}" },
+        payload: { title: "Pub", description: "", content: "Texte" },
       });
 
       expect(res.statusCode).toBe(401);
