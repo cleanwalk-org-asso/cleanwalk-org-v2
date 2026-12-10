@@ -95,6 +95,11 @@ export default defineNuxtConfig({
     '/logout': clientOnly,
     '/forgot-password': clientOnly,
     '/reset-password/**': clientOnly,
+    // Pages légales : contenu modifié depuis l'admin. Le HTML est mis en cache 5 minutes,
+    // puis servi tel quel pendant qu'il est régénéré en arrière-plan.
+    '/mentions-legales': { swr: 300 },
+    '/conditions-generales-utilisation': { swr: 300 },
+    '/politique-de-confidentialite': { swr: 300 },
     // Liens de la première version de la barre de navigation ; les URL du site restent celles de l'ancien front.
     '/carte': { redirect: '/cleanwalks' },
     '/ajouter': { redirect: '/ajouter/cleanwalk' },

@@ -38,6 +38,7 @@
       <div class="flex gap-4">
         <NuxtLink to="/mentions-legales">Mentions légales</NuxtLink>
         <NuxtLink to="/conditions-generales-utilisation">Conditions générales d'utilisation</NuxtLink>
+        <NuxtLink to="/politique-de-confidentialite">Politique de confidentialité</NuxtLink>
       </div>
       <div class="flex gap-6">
         <span>Cleanwalk.org 2025 - Association de loi 1901</span>
