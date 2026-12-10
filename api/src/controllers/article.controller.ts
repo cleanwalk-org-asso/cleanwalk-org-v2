@@ -10,8 +10,10 @@ export async function getArticleById(
     const { articleId } = req.params;
     const prisma = req.server.prisma;
 
+    // Les brouillons ne sont visibles que depuis l'admin.
+    const isAdmin = await req.server.verifyAdmin(req);
     const article = await prisma.article.findUnique({
-      where: { id: articleId },
+      where: { id: articleId, ...(isAdmin ? {} : { published: true }) },
       include: {
         categories: {
           include: {
@@ -39,6 +41,7 @@ export async function getArticleById(
       description: article.description,
       content: article.content,
       createdAt: article.createdAt,
+      published: article.published,
       categoryIds,
       previewPicture: article.previewPicture,
       author: article.author
@@ -56,7 +59,9 @@ export async function getAllArticles(
 ) {
   try {
     const prisma = req.server.prisma;
+    const isAdmin = await req.server.verifyAdmin(req);
     const articles = await prisma.article.findMany({
+      where: isAdmin ? {} : { published: true },
       include: {
         categories: {
           include: {
@@ -104,7 +109,7 @@ export async function createArticle(
     const article = await prisma.article.create({
       data: {
         title: data.title,
-        authorId: data.authorId,
+        authorId: req.user!.id,
         description: data.description,
         content: data.content,
         published: data.published ?? false,
@@ -142,29 +147,25 @@ export async function updateArticle(
       return reply.status(404).send({ message: 'Article not found' });
     }
 
-    // Update categories if provided
-    if (data.categoryIds) {
-      await prisma.categoryArticle.deleteMany({
-        where: { articleId }
-      });
-
-      await prisma.categoryArticle.createMany({
-        data: data.categoryIds.map(categoryId => ({
-          articleId,
-          categoryId
-        }))
-      });
-    }
-
-    const updatedArticle = await prisma.article.update({
-      where: { id: articleId },
-      data: {
-        title: data.title,
-        description: data.description,
-        content: data.content,
-        published: data.published,
-        previewPicture: data.previewPicture
+    await prisma.$transaction(async (tx) => {
+      // Catégories remplacées seulement si elles sont envoyées
+      if (data.categoryIds) {
+        await tx.categoryArticle.deleteMany({ where: { articleId } });
+        await tx.categoryArticle.createMany({
+          data: data.categoryIds.map(categoryId => ({ articleId, categoryId }))
+        });
       }
+
+      await tx.article.update({
+        where: { id: articleId },
+        data: {
+          title: data.title,
+          description: data.description,
+          content: data.content,
+          published: data.published,
+          previewPicture: data.previewPicture
+        }
+      });
     });
 
     return reply.send({ message: 'Article updated successfully' });

@@ -25,6 +25,13 @@ export default async function uploadRoutes(fastify: FastifyInstance) {
           },
           required: ['error']
         },
+        413: {
+          type: 'object',
+          properties: {
+            error: { type: 'string' }
+          },
+          required: ['error']
+        },
         500: {
           type: 'object',
           properties: {
