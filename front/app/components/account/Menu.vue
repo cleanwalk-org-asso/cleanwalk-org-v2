@@ -1,5 +1,13 @@
 <script setup lang="ts">
 const { CurrentUser: user } = storeToRefs(useAccountStore())
+const { canPrompt, needsIosSteps, install } = usePwaInstall()
+const showIosSteps = ref(false)
+
+// Android : ouvre la fenêtre d'installation ; iPhone : affiche la marche à suivre.
+const onInstall = () => {
+  if (canPrompt.value) install()
+  else showIosSteps.value = !showIosSteps.value
+}
 
 const rowClass = 'flex w-full items-center rounded-lg border border-border p-3'
 const unloggedClass = 'flex w-full items-center rounded-lg border border-border p-4 text-primary'
@@ -44,6 +52,18 @@ const unloggedClass = 'flex w-full items-center rounded-lg border border-border 
           <h3 class="mx-4 grow">Guide de la cleanwalk</h3>
           <IconChevronRight :size="22" />
         </NuxtLink>
+      </li>
+      <li v-if="canPrompt || needsIosSteps">
+        <button type="button" :class="rowClass" :aria-expanded="needsIosSteps ? showIosSteps : undefined" @click="onInstall">
+          <IconSmartphone />
+          <h3 class="mx-4 grow text-left">Installer l'application</h3>
+          <IconChevronRight :size="22" />
+        </button>
+        <p v-if="showIosSteps" class="px-3 pt-2 font-normal text-muted">
+          Dans Safari, touchez
+          <IconShare :size="16" class="inline align-text-bottom text-primary" aria-label="Partager" />
+          puis « Sur l'écran d'accueil ».
+        </p>
       </li>
       <li>
         <a href="mailto:contact@cleanwalk.org" :class="rowClass">

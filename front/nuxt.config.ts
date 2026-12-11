@@ -73,11 +73,17 @@ export default defineNuxtConfig({
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { name: 'robots', content: 'index, follow' },
+        { name: 'theme-color', content: '#132778' },
+        { name: 'apple-mobile-web-app-title', content: 'Cleanwalk' },
+        { name: 'mobile-web-app-capable', content: 'yes' },
         { property: 'og:type', content: 'website' },
         { property: 'og:url', content: 'https://cleanwalk.org' },
       ],
       link: [
         { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+        // Installation comme application (PWA) : voir usePwaInstall.ts.
+        { rel: 'manifest', href: '/manifest.webmanifest' },
+        { rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' },
         // Serveur des tuiles de la carte : la connexion est prête avant que MapLibre en ait besoin.
         { rel: 'preconnect', href: 'https://tiles.openfreemap.org', crossorigin: '' },
       ],
