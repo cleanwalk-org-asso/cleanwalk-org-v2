@@ -2,7 +2,22 @@
 import { getCleanwalkRouteParams } from '@/services/cleanwalkSlug'
 
 const CARD_CLOSED = -10
-const CARD_OPEN = 65
+// Ouverte, la carte repose sur la barre de navigation : sa hauteur dépend des polices
+// et de l'appareil, elle est donc mesurée plutôt que fixée.
+const cardOpen = ref(64)
+let navbarObserver: ResizeObserver | undefined
+
+onMounted(() => {
+  const navbar = document.querySelector<HTMLElement>('[data-mobile-navbar]')
+  if (!navbar) return
+  navbarObserver = new ResizeObserver(() => {
+    const wasOpen = cardBottom.value === cardOpen.value
+    cardOpen.value = navbar.offsetHeight
+    if (wasOpen) cardBottom.value = cardOpen.value
+  })
+  navbarObserver.observe(navbar)
+})
+onUnmounted(() => navbarObserver?.disconnect())
 
 const { cleanwalksTab } = storeToRefs(useCleanwalkStore())
 const { mapInstance, filteredCleanwalks, selectedCleanwalk, searchInput, setMapEvents, setSelectedCleanwalk, isPointVisible, mapClick } =
@@ -24,7 +39,7 @@ const visibleCleanwalks = computed(() => {
 const openCard = (id?: number) => {
   if (!id) return
   setSelectedCleanwalk(id)
-  cardBottom.value = CARD_OPEN
+  cardBottom.value = cardOpen.value
 }
 
 // Une seule cleanwalk dans la zone : sa carte s'ouvre.
@@ -57,7 +72,7 @@ const onTouchMove = (event: TouchEvent) => {
     return
   }
   const bottom = startBottom + startY - touch.clientY
-  cardBottom.value = bottom < 0 ? CARD_CLOSED : Math.min(bottom, CARD_OPEN)
+  cardBottom.value = bottom < 0 ? CARD_CLOSED : Math.min(bottom, cardOpen.value)
 }
 
 const onTouchEnd = () => {
