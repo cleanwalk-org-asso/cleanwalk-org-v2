@@ -5,7 +5,9 @@ const clientOnly = { ssr: false }
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
+  // @nuxt/devtools n'est pas installé : activé, Nuxt n'ajoute qu'une bulle d'installation
+  // dont le halo dépasse sous la page et crée un scroll en dev.
+  devtools: { enabled: false },
 
   // Même hôte que l'API (127.0.0.1:8080) : sinon les cookies de session en sameSite strict ne sont pas envoyés.
   devServer: {

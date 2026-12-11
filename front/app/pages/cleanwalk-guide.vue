@@ -110,7 +110,7 @@ const dernierEffort = [
 </script>
 
 <template>
-  <div class="min-h-screen bg-base-100 font-sans flex flex-col items-center w-full">
+  <div class="bg-base-100 font-sans flex flex-col items-center w-full">
 
     <!-- Hero -->
     <section
