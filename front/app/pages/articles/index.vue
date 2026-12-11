@@ -29,6 +29,13 @@ const formatDate = (date: string) =>
     <SearchBar v-model="search" class="lg:hidden" />
     <DiscoverTabs />
     <section class="mx-auto flex w-full max-w-3xl flex-col pt-28 pb-7.5 lg:pt-8 lg:pb-22.5">
+      <!-- Sans session, la page d'écriture renvoie vers la connexion puis revient ici. -->
+      <div class="mx-7.5 flex items-center justify-between gap-4 rounded-xl bg-secondary p-4">
+        <p class="text-sm text-base-content">Une cleanwalk à raconter, des conseils à partager ?</p>
+        <BaseButton size="sm" class="shrink-0" :to="{ name: 'myArticleEdit', params: { id: 'nouveau' } }">
+          Écrire un article
+        </BaseButton>
+      </div>
       <NuxtLink
         v-for="article in filteredArticles"
         :key="article.id"

@@ -100,17 +100,42 @@ model CleanwalkUser {
   @@id([userId, cleanwalkId])
 }
 
+// Version publique d'un article (published = en ligne).
 model Article {
   id             Int               @id @default(autoincrement())
   title          String
   authorId       Int
   content        Json
   createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+  publishedAt    DateTime?
   description    String
   published      Boolean
   previewPicture String?
   author         User              @relation(fields: [authorId], references: [id])
   categories     CategoryArticle[]
+  revision       ArticleRevision?
+}
+
+// Version de travail d'un article écrit par un utilisateur : brouillon, en attente de
+// validation ou refusée. Validée par un admin, elle remplace la version publique et
+// disparaît. La version en ligne reste visible tant que la révision n'est pas validée.
+model ArticleRevision {
+  id              Int                   @id @default(autoincrement())
+  articleId       Int                   @unique
+  title           String
+  description     String
+  content         Json
+  previewPicture  String?
+  status          ArticleRevisionStatus @default(DRAFT)
+  rejectionReason String?
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+  article         Article               @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([status])
 }
 
 model City {
@@ -147,6 +172,12 @@ model ProfanityWord {
 enum ProfanityWordKind {
   BLOCK // censuré
   ALLOW // laissé tel quel même s'il est dans un dictionnaire
+}
+
+enum ArticleRevisionStatus {
+  DRAFT // en cours d'écriture
+  PENDING // envoyée, en attente de validation
+  REJECTED // refusée par un admin, avec un motif
 }
 
 enum UserRole {

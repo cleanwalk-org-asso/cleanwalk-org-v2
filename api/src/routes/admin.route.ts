@@ -16,6 +16,8 @@ import {
   getReportedChatMessages,
 } from "../controllers/chatReport.controller.js";
 import { ChatMessageParamsSchema, ReportedChatMessageSchema } from "../schemas/chatReport.schema.js";
+import { approveArticle, listArticleReviews, rejectArticle } from "../controllers/articleReview.controller.js";
+import { ArticleParamsSchema, ArticleReviewSchema, RejectArticleSchema } from "../schemas/article.schema.js";
 
 const MessageSchema = Type.Object({ message: Type.String() });
 
@@ -91,5 +93,24 @@ export default async function authRoutes(app: FastifyInstance) {
     preHandler: [app.requireAdmin],
     schema: { params: ChatMessageParamsSchema, response: { 200: MessageSchema, 404: MessageSchema } },
     handler: deleteChatMessage,
+  });
+
+  // Validation des articles écrits par les utilisateurs
+  app.get("/article-reviews", {
+    preHandler: [app.requireAdmin],
+    schema: { response: { 200: Type.Array(ArticleReviewSchema) } },
+    handler: listArticleReviews,
+  });
+
+  app.post("/article-reviews/:articleId/approve", {
+    preHandler: [app.requireAdmin],
+    schema: { params: ArticleParamsSchema, response: { 200: MessageSchema, 404: MessageSchema } },
+    handler: approveArticle,
+  });
+
+  app.post("/article-reviews/:articleId/reject", {
+    preHandler: [app.requireAdmin],
+    schema: { params: ArticleParamsSchema, body: RejectArticleSchema, response: { 200: MessageSchema, 400: MessageSchema, 404: MessageSchema } },
+    handler: rejectArticle,
   });
 }

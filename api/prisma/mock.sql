@@ -68,10 +68,16 @@ INSERT INTO "Category" ("id", "category") VALUES
   (2, 'Environnement'),
   (3, 'Vie associative');
 
-INSERT INTO "Article" ("id", "title", "authorId", "content", "description", "published") VALUES
-  (1, 'Organiser sa première cleanwalk',  1, '"Choisissez un lieu, prévenez la mairie, puis préparez les gants et les sacs."', 'Les étapes pour bien démarrer.',        TRUE),
-  (2, 'Que deviennent les déchets ?',     1, '"Le tri après la collecte permet de recycler une partie de ce qui est ramassé."', 'Le tri après une collecte.',            TRUE),
-  (3, 'Brouillon : bilan de l''année',    1, '"Article non publié, utile pour tester les brouillons."',                         'Article non publié pour les tests.',    FALSE);
+INSERT INTO "Article" ("id", "title", "authorId", "content", "description", "published", "publishedAt") VALUES
+  (1, 'Organiser sa première cleanwalk',  1, '"Choisissez un lieu, prévenez la mairie, puis préparez les gants et les sacs."', 'Les étapes pour bien démarrer.',        TRUE,  NOW()),
+  (2, 'Que deviennent les déchets ?',     1, '"Le tri après la collecte permet de recycler une partie de ce qui est ramassé."', 'Le tri après une collecte.',            TRUE,  NOW()),
+  (3, 'Brouillon : bilan de l''année',    1, '"Article non publié, utile pour tester les brouillons."',                         'Article non publié pour les tests.',    FALSE, NULL),
+  (4, 'Notre cleanwalk au bord du lac',   4, '"## Le matin\n\nUne quinzaine de personnes, 12 sacs remplis en deux heures."',  'Retour d''expérience d''une bénévole.', FALSE, NULL);
+
+-- Article écrit par une utilisatrice (Camille), envoyé pour validation : visible dans
+-- « À valider » de l'admin et dans « Mes articles » de Camille.
+INSERT INTO "ArticleRevision" ("articleId", "title", "description", "content", "status", "submittedAt", "updatedAt") VALUES
+  (4, 'Notre cleanwalk au bord du lac', 'Retour d''expérience d''une bénévole.', '"## Le matin\n\nUne quinzaine de personnes, 12 sacs remplis en deux heures."', 'PENDING', NOW(), NOW());
 
 INSERT INTO "CategoryArticle" ("categoryId", "articleId") VALUES
   (1, 1),

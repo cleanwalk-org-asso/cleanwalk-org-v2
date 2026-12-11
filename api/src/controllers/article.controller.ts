@@ -63,6 +63,7 @@ export async function getAllArticles(
     const articles = await prisma.article.findMany({
       where: isAdmin ? {} : { published: true },
       include: {
+        revision: { select: { status: true } },
         categories: {
           include: {
             category: true
@@ -90,7 +91,9 @@ export async function getAllArticles(
       published: article.published,
       previewPicture: article.previewPicture,
       categories: article.categories.map(cat => cat.category.category),
-      author: article.author
+      author: article.author,
+      // Pour l'admin : modifications de l'auteur en cours (DRAFT, PENDING ou REJECTED).
+      ...(isAdmin ? { revisionStatus: article.revision?.status ?? null } : {}),
     }));
 
     return reply.send(articlesData);
