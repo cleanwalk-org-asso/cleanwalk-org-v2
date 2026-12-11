@@ -27,7 +27,7 @@ const links = computed(() => [
     label: 'Découvrir',
     desktopLabel: 'Découvrir',
     icon: Compass,
-    active: page.value.includes('association'),
+    active: page.value.includes('association') || page.value.includes('article'),
   },
   {
     to: { name: 'menu' },

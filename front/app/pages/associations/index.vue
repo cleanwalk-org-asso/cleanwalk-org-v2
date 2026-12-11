@@ -22,7 +22,8 @@ const filteredAssociations = computed(() => {
 <template>
   <div>
     <SearchBar v-model="search" class="lg:hidden" />
-    <section class="flex w-full flex-wrap justify-center gap-4 pt-37.5 pb-7.5 lg:pt-15.5 lg:pb-22.5">
+    <DiscoverTabs />
+    <section class="flex w-full flex-wrap justify-center gap-4 pt-37.5 pb-7.5 lg:pt-8 lg:pb-22.5">
       <NuxtLink
         v-for="association in filteredAssociations"
         :key="association.id"
