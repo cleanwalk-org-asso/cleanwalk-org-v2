@@ -39,6 +39,13 @@ const unloggedClass = 'flex w-full items-center rounded-lg border border-border 
           <IconChevronRight :size="22" />
         </NuxtLink>
       </li>
+      <li v-if="user">
+        <NuxtLink :to="{ name: 'myArticles' }" :class="rowClass">
+          <IconNewspaper />
+          <h3 class="mx-4 grow">Mes articles</h3>
+          <IconChevronRight :size="22" />
+        </NuxtLink>
+      </li>
       <li>
         <NuxtLink :to="{ name: 'cleanwalkHistory' }" :class="rowClass">
           <IconHistory />
