@@ -6,9 +6,13 @@ const showFooter = computed(() => !['map', 'addCleanwalk', 'editCleanwalk'].incl
 <template>
   <div class="flex min-h-screen flex-col pb-15 lg:pt-22 lg:pb-0">
     <Navbar />
-    <main class="flex-1">
+    <ClientOnly>
+      <PwaInstallBanner />
+    </ClientOnly>
+    <!-- Colonne : le footer reste en bas de l'écran quand la page a peu de contenu. -->
+    <main class="flex flex-1 flex-col">
       <slot />
-      <Footer v-if="showFooter" class="hidden md:flex" />
+      <Footer v-if="showFooter" class="mt-auto hidden md:flex" />
     </main>
   </div>
 </template>

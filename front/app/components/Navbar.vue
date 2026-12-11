@@ -27,7 +27,7 @@ const links = computed(() => [
     label: 'Découvrir',
     desktopLabel: 'Découvrir',
     icon: Compass,
-    active: page.value.includes('association'),
+    active: page.value.includes('association') || page.value.includes('article'),
   },
   {
     to: { name: 'menu' },
@@ -41,7 +41,7 @@ const links = computed(() => [
 
 <template>
   <!-- Mobile et bureau sont choisis en CSS pour que le rendu serveur soit correct dès le premier affichage. -->
-  <nav class="fixed bottom-0 z-[999] w-full bg-base-100 font-nav text-xs font-medium lg:hidden">
+  <nav data-mobile-navbar class="fixed bottom-0 z-[999] w-full bg-base-100 font-nav text-xs font-medium lg:hidden">
     <ul class="flex justify-around p-2" :class="{ 'shadow-[0_-10px_100px_rgba(194,194,194,0.2)]': page !== 'map' }">
       <li v-for="link in links" :key="link.label" class="flex w-full flex-col items-center justify-center">
         <NuxtLink

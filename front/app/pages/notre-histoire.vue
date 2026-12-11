@@ -11,7 +11,7 @@ usePageSeo({
 </script>
 
 <template>
-  <div class="min-h-screen bg-base-100 font-sans flex flex-col items-center w-full">
+  <div class="bg-base-100 font-sans flex flex-col items-center w-full">
     <section
       class="text-on-brand pb-20 pt-10 px-8 flex flex-col items-center relative overflow-hidden w-full bg-cover bg-center"
       :style="{ backgroundImage: `linear-gradient(var(--color-primary-overlay), var(--color-primary-overlay)), url(${defaultCover})` }"

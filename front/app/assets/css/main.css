@@ -119,3 +119,56 @@
 .dark .maplibregl-map {
     background: var(--color-base-100);
 }
+
+/* Contenu Markdown rendu par le serveur (pages légales, articles) : pas de classes Tailwind possibles. */
+.markdown-content h2 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  color: var(--color-primary);
+  margin: 2rem 0 0.75rem;
+}
+.markdown-content h2:first-child {
+  margin-top: 0;
+}
+.markdown-content h3 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 1.5rem 0 0.5rem;
+}
+.markdown-content p {
+  margin-bottom: 0.75rem;
+}
+.markdown-content ul,
+.markdown-content ol {
+  margin: 0 0 0.75rem 1.5rem;
+}
+.markdown-content ul {
+  list-style: disc;
+}
+.markdown-content ol {
+  list-style: decimal;
+}
+.markdown-content li {
+  margin-bottom: 0.25rem;
+}
+.markdown-content a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.markdown-content strong {
+  font-weight: 700;
+}
+.markdown-content blockquote {
+  border-left: 4px solid var(--color-primary);
+  padding-left: 1rem;
+  margin-bottom: 0.75rem;
+  font-style: italic;
+}
+
+.markdown-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+  margin: 1rem 0;
+}
