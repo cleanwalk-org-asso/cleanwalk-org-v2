@@ -124,6 +124,152 @@ describe("articles, cities and associations", () => {
     });
   });
 
+  describe("articles written by users", () => {
+    const draft = { title: "Ma première cleanwalk", description: "Retour d'expérience", content: "## Le jour J\n\nOn a ramassé 20 kg." };
+
+    async function author() {
+      const user = await createUser(app, { role: "USER", name: "Camille" });
+      return { user, cookie: await loginAsUser(app, user.email!) };
+    }
+
+    async function write(cookie: string, payload = draft) {
+      const res = await app.inject({ method: "POST", url: "/articles/mine", headers: { cookie }, payload });
+      expect(res.statusCode).toBe(201);
+      return res.json().id as number;
+    }
+
+    const titles = async () => (await app.inject({ method: "GET", url: "/articles" })).json().map((a: { title: string }) => a.title);
+
+    it("are saved as drafts, sent for review, then published once an admin approves them", async () => {
+      const { cookie } = await author();
+      const { cookie: adminCookie } = await admin();
+      const id = await write(cookie);
+
+      const saved = await app.inject({ method: "PUT", url: `/articles/mine/${id}`, headers: { cookie }, payload: { ...draft, title: "Notre première cleanwalk" } });
+      expect(saved.json()).toMatchObject({ title: "Notre première cleanwalk", published: false, revision: { status: "DRAFT" } });
+      expect(await titles()).toEqual([]);
+
+      const submitted = await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+      expect(submitted.json().revision).toMatchObject({ status: "PENDING" });
+
+      const reviews = await app.inject({ method: "GET", url: "/admin/article-reviews", headers: { cookie: adminCookie } });
+      expect(reviews.json()).toEqual([
+        expect.objectContaining({ articleId: id, author: { id: expect.any(Number), name: "Camille" }, online: null, proposed: expect.objectContaining({ title: "Notre première cleanwalk", content: draft.content }) }),
+      ]);
+
+      const approved = await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/approve`, headers: { cookie: adminCookie } });
+      expect(approved.statusCode).toBe(200);
+      expect(await titles()).toEqual(["Notre première cleanwalk"]);
+      const mine = (await app.inject({ method: "GET", url: "/articles/mine", headers: { cookie } })).json();
+      expect(mine).toEqual([expect.objectContaining({ id, published: true, publishedAt: expect.any(String), revision: null })]);
+    });
+
+    it("show the rejection reason to their author, who can fix and send them again", async () => {
+      const { cookie } = await author();
+      const { cookie: adminCookie } = await admin();
+      const id = await write(cookie);
+      await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+
+      const empty = await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/reject`, headers: { cookie: adminCookie }, payload: { reason: "   " } });
+      const rejected = await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/reject`, headers: { cookie: adminCookie }, payload: { reason: "Ajoute une photo du ramassage" } });
+      expect(empty.statusCode).toBe(400);
+      expect(rejected.statusCode).toBe(200);
+
+      const [mine] = (await app.inject({ method: "GET", url: "/articles/mine", headers: { cookie } })).json();
+      expect(mine.revision).toMatchObject({ status: "REJECTED", rejectionReason: "Ajoute une photo du ramassage", reviewedAt: expect.any(String) });
+      expect((await app.inject({ method: "GET", url: "/admin/article-reviews", headers: { cookie: adminCookie } })).json()).toEqual([]);
+
+      // Modifié puis renvoyé : le motif disparaît.
+      await app.inject({ method: "PUT", url: `/articles/mine/${id}`, headers: { cookie }, payload: { ...draft, content: draft.content + "\n\n![Sacs](https://cdn.test/articles/sacs.webp)" } });
+      const again = await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+      expect(again.json().revision).toMatchObject({ status: "PENDING", rejectionReason: null });
+    });
+
+    it("keep the online version visible while changes wait for review", async () => {
+      const { cookie } = await author();
+      const { cookie: adminCookie } = await admin();
+      const id = await write(cookie);
+      await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+      await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/approve`, headers: { cookie: adminCookie } });
+
+      await app.inject({ method: "PUT", url: `/articles/mine/${id}`, headers: { cookie }, payload: { ...draft, title: "Titre corrigé" } });
+      await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+
+      expect(await titles()).toEqual([draft.title]);
+      const editable = (await app.inject({ method: "GET", url: `/articles/mine/${id}`, headers: { cookie } })).json();
+      expect(editable).toMatchObject({ title: "Titre corrigé", published: true, revision: { status: "PENDING" } });
+      const [review] = (await app.inject({ method: "GET", url: "/admin/article-reviews", headers: { cookie: adminCookie } })).json();
+      expect(review).toMatchObject({ online: { title: draft.title }, proposed: { title: "Titre corrigé" } });
+      const adminList = (await app.inject({ method: "GET", url: "/articles", headers: { cookie: adminCookie } })).json();
+      expect(adminList[0]).toMatchObject({ title: draft.title, revisionStatus: "PENDING" });
+
+      await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/approve`, headers: { cookie: adminCookie } });
+      expect(await titles()).toEqual(["Titre corrigé"]);
+    });
+
+    it("can be withdrawn from review, and their changes discarded", async () => {
+      const { cookie } = await author();
+      const { cookie: adminCookie } = await admin();
+      const id = await write(cookie);
+      await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+
+      const withdrawn = await app.inject({ method: "POST", url: `/articles/mine/${id}/withdraw`, headers: { cookie } });
+      expect(withdrawn.json().revision).toMatchObject({ status: "DRAFT", submittedAt: null });
+      expect((await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/approve`, headers: { cookie: adminCookie } })).statusCode).toBe(404);
+
+      await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+      await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/approve`, headers: { cookie: adminCookie } });
+      await app.inject({ method: "PUT", url: `/articles/mine/${id}`, headers: { cookie }, payload: { ...draft, title: "Abandonné" } });
+      const discarded = await app.inject({ method: "DELETE", url: `/articles/mine/${id}/revision`, headers: { cookie } });
+      expect(discarded.json()).toMatchObject({ title: draft.title, revision: null });
+    });
+
+    it("cannot be sent without a title and a content", async () => {
+      const { cookie } = await author();
+      const id = await write(cookie, { ...draft, content: "  " });
+      const res = await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it("are private to their author", async () => {
+      const { cookie } = await author();
+      const intruder = await createUser(app, { role: "USER" });
+      const intruderCookie = await loginAsUser(app, intruder.email!);
+      const id = await write(cookie);
+
+      const read = await app.inject({ method: "GET", url: `/articles/mine/${id}`, headers: { cookie: intruderCookie } });
+      const edit = await app.inject({ method: "PUT", url: `/articles/mine/${id}`, headers: { cookie: intruderCookie }, payload: draft });
+      const remove = await app.inject({ method: "DELETE", url: `/articles/mine/${id}`, headers: { cookie: intruderCookie } });
+      const list = await app.inject({ method: "GET", url: "/articles/mine", headers: { cookie: intruderCookie } });
+      const anonymous = await app.inject({ method: "GET", url: "/articles/mine" });
+
+      expect([read.statusCode, edit.statusCode, remove.statusCode]).toEqual([404, 404, 404]);
+      expect(list.json()).toEqual([]);
+      expect(anonymous.statusCode).toBe(401);
+    });
+
+    it("can only be approved or rejected by an admin", async () => {
+      const { cookie } = await author();
+      const id = await write(cookie);
+      await app.inject({ method: "POST", url: `/articles/mine/${id}/submit`, headers: { cookie } });
+
+      const list = await app.inject({ method: "GET", url: "/admin/article-reviews", headers: { cookie } });
+      const approve = await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/approve`, headers: { cookie } });
+      const reject = await app.inject({ method: "POST", url: `/admin/article-reviews/${id}/reject`, headers: { cookie }, payload: { reason: "Non" } });
+
+      expect([list.statusCode, approve.statusCode, reject.statusCode]).toEqual([401, 401, 401]);
+      expect(await titles()).toEqual([]);
+    });
+
+    it("are deleted with their revision", async () => {
+      const { cookie } = await author();
+      const id = await write(cookie);
+      const res = await app.inject({ method: "DELETE", url: `/articles/mine/${id}`, headers: { cookie } });
+      expect(res.statusCode).toBe(200);
+      expect(await app.prisma.articleRevision.count()).toBe(0);
+    });
+  });
+
   describe("cities", () => {
     it("are managed by an admin", async () => {
       const { cookie } = await admin();
