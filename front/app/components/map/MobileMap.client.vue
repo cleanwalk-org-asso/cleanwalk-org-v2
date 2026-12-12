@@ -189,7 +189,7 @@ const selectFromList = (id?: number) => {
     <div v-if="isOpen" class="fixed inset-0 z-[997] bg-overlay" @click="isOpen = false" />
 
     <section
-      class="fixed left-0 z-[998] flex w-full flex-col rounded-t-2xl bg-base-100 shadow-top"
+      class="fixed left-0 z-[998] flex w-full flex-col overflow-hidden rounded-t-2xl bg-base-100 shadow-top"
       :class="{ 'transition-transform duration-300 ease-out': dragHeight === null }"
       :style="{
         bottom: `${navbarHeight}px`,
@@ -224,7 +224,7 @@ const selectFromList = (id?: number) => {
             draggable="false"
           >
             <CleanwalkWhenWhere
-              class="w-4/5 pt-5"
+              class="w-4/5 min-w-0 pt-5"
               :date="selectedCleanwalk.date_begin"
               :duration="selectedCleanwalk.duration"
               :address="selectedCleanwalk.address"

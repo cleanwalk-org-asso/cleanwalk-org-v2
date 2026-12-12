@@ -16,14 +16,14 @@ const writtenDate = computed(() => dateService.getCleanwalkWrittenDate(new Date(
 </script>
 
 <template>
-  <div class="flex flex-col gap-1">
+  <div class="flex min-w-0 flex-col gap-1">
     <div class="flex items-center gap-2">
       <IconClock :size="iconSize" class="shrink-0" :class="iconClass" />
-      <div>{{ writtenDate }}</div>
+      <div class="min-w-0 break-words">{{ writtenDate }}</div>
     </div>
     <div class="flex items-center gap-2">
       <IconMapPin :size="iconSize" class="shrink-0" :class="iconClass" />
-      <div>{{ address }}</div>
+      <div class="min-w-0 break-words">{{ address }}</div>
     </div>
   </div>
 </template>

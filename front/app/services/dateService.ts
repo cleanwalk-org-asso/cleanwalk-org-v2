@@ -27,13 +27,11 @@ const getCleanwalkWrittenDate = (date: Date, duration: number): string => {
   const startDate = toEventTime(date);
   const endDate = toEventTime(add(date, { minutes: duration }));
 
-  const writtenDate = format(startDate, 'EEEE dd MMM yyyy', { locale: fr });
-  const isSameYear = startDate.getFullYear() === new Date().getFullYear();
+  // L'année n'est écrite que si ce n'est pas l'année en cours : « dimanche 10 janv. 2027 de 11:06 à 12:06 ».
+  const isSameYear = startDate.getFullYear() === toEventTime(new Date()).getFullYear();
+  const writtenDate = format(startDate, isSameYear ? 'EEEE d MMM' : 'EEEE d MMM yyyy', { locale: fr });
 
-  const startDateString = format(startDate, isSameYear ? 'HH:mm' : 'dd MMM yyyy HH:mm');
-  const endDateString = format(endDate, 'HH:mm');
-
-  return `${writtenDate}${isSameYear ? '' : ` ${startDate.getFullYear()}`} de ${startDateString} à ${endDateString}`;
+  return `${writtenDate} de ${format(startDate, 'HH:mm')} à ${format(endDate, 'HH:mm')}`;
 };
 
 
