@@ -255,7 +255,7 @@ const selectFromList = (id?: number) => {
       </ul>
     </section>
 
-    <div v-if="searchActive" class="fixed inset-0 z-[999] bg-overlay backdrop-blur-sm">
+    <div v-if="searchActive" class="fixed inset-0 z-[999] bg-base-100">
       <div class="mt-20 flex h-[calc(100%-5rem)] w-full flex-col items-center gap-2.5 overflow-auto px-[5%] pt-4 pb-20">
         <NuxtLink
           v-for="cleanwalk in filteredCleanwalks"
