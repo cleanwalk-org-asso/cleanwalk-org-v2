@@ -158,11 +158,14 @@ onUnmounted(() => {
     </div>
     <!-- La carte passe au-dessus du fond de chargement (relative, après lui) et le recouvre en fondu. -->
     <div
-      ref="container"
-      class="relative size-full transition-opacity duration-500 motion-reduce:transition-none"
+      class="relative size-full overflow-hidden transition-opacity duration-500 motion-reduce:transition-none"
       :class="loaded ? 'opacity-100' : 'opacity-0'"
       @transitionend.self="faded = loaded"
-    />
+    >
+      <!-- MapLibre ajoute ses classes à ce conteneur (dont maplibregl-map, qui coupe les marqueurs hors
+           cadre) : Vue ne doit pas y lier de classe, sinon il les efface en la mettant à jour. -->
+      <div ref="container" class="size-full" />
+    </div>
     <p v-if="unavailable" class="absolute inset-0 flex items-center justify-center p-4 text-center text-muted">
       La carte ne peut pas s'afficher sur cet appareil.
     </p>
