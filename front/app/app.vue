@@ -6,7 +6,7 @@ useHead({
 
 <template>
   <BaseToast />
-  <FirstLaunchNoticeModal />
+  <CookieNotice />
   <NuxtLayout>
     <NuxtRouteAnnouncer />
     <NuxtPage />

@@ -2,31 +2,21 @@
 // Bandeau mobile qui propose d'installer le site comme application.
 // Masqué sur les pages dont le bas de l'écran est déjà occupé (carte, formulaires).
 const HIDDEN_ON = ['map', 'addCleanwalk', 'editCleanwalk', 'cleanwalk']
-// La modale de bienvenue passe d'abord : le bandeau n'apparaît qu'une fois celle-ci vue.
-const NOTICE_SEEN_KEY = 'cleanwalk_v2_notice_seen'
 
 const route = useRoute()
 const { canPrompt, needsIosSteps, isDismissed, install, dismiss } = usePwaInstall()
+// Le bandeau cookies passe d'abord : celui-ci n'apparaît qu'une fois l'autre fermé.
+const { isSeen: noticeSeen, load: loadNoticeSeen } = useCookieNotice()
 
-const noticeSeen = ref(false)
 const ready = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
 
-const readNoticeSeen = () => {
-  try {
-    noticeSeen.value = localStorage.getItem(NOTICE_SEEN_KEY) === 'true'
-  } catch {
-    noticeSeen.value = true
-  }
-}
-
 onMounted(() => {
-  readNoticeSeen()
+  loadNoticeSeen()
   // Laisse la page s'afficher avant de proposer quoi que ce soit.
   timer = setTimeout(() => (ready.value = true), 2000)
 })
 onUnmounted(() => clearTimeout(timer))
-watch(() => route.fullPath, readNoticeSeen)
 
 const visible = computed(
   () =>
