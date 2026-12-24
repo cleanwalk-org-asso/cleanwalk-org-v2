@@ -16,7 +16,7 @@ const { data: articles, error } = await useAsyncData('articles', async () => (aw
 })
 
 const filteredArticles = computed(() => {
-  const text = search.value.toLowerCase()
+  const text = search.value.trim().toLowerCase()
   return articles.value.filter((article) => article.title.toLowerCase().includes(text))
 })
 
@@ -26,9 +26,12 @@ const formatDate = (date: string) =>
 
 <template>
   <div>
-    <SearchBar v-model="search" class="lg:hidden" />
+    <TopBar page-name="Découvrir" />
     <DiscoverTabs />
-    <section class="mx-auto flex w-full max-w-3xl flex-col pt-28 pb-7.5 lg:pt-8 lg:pb-22.5">
+    <div class="mx-auto w-full max-w-3xl px-7.5 pt-28 lg:pt-6">
+      <BaseSearchInput v-model="search" name="search" type="search" placeholder="Rechercher un article" />
+    </div>
+    <section class="mx-auto flex w-full max-w-3xl flex-col pt-5 pb-7.5 lg:pb-22.5">
       <!-- Sans session, la page d'écriture renvoie vers la connexion puis revient ici. -->
       <div class="mx-7.5 flex items-center justify-between gap-4 rounded-xl bg-secondary p-4">
         <p class="text-sm text-base-content">Une cleanwalk à raconter, des conseils à partager ?</p>
@@ -56,7 +59,9 @@ const formatDate = (date: string) =>
         </div>
       </NuxtLink>
       <p v-if="error" class="text-center">Erreur lors de la récupération des articles</p>
-      <p v-else-if="filteredArticles.length === 0" class="text-center">Aucun article pour le moment</p>
+      <p v-else-if="filteredArticles.length === 0" class="pt-6 text-center">
+        {{ search.trim() ? 'Aucun article correspondant' : 'Aucun article pour le moment' }}
+      </p>
     </section>
   </div>
 </template>

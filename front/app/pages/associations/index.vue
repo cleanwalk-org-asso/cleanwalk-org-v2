@@ -14,16 +14,19 @@ const { data: associations, error } = await useAsyncData('associations', () => a
 })
 
 const filteredAssociations = computed(() => {
-  const text = search.value.toLowerCase()
+  const text = search.value.trim().toLowerCase()
   return associations.value.filter((association) => association.name.toLowerCase().includes(text))
 })
 </script>
 
 <template>
   <div>
-    <SearchBar v-model="search" class="lg:hidden" />
+    <TopBar page-name="Découvrir" />
     <DiscoverTabs />
-    <section class="flex w-full flex-wrap justify-center gap-4 pt-37.5 pb-7.5 lg:pt-8 lg:pb-22.5">
+    <div class="mx-auto w-full max-w-3xl px-7.5 pt-28 lg:pt-6">
+      <BaseSearchInput v-model="search" name="search" type="search" placeholder="Rechercher une association" />
+    </div>
+    <section class="flex w-full flex-wrap justify-center gap-4 pt-5 pb-7.5 lg:pb-22.5">
       <NuxtLink
         v-for="association in filteredAssociations"
         :key="association.id"
