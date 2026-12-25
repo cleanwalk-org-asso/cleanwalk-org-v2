@@ -248,6 +248,22 @@ describe("users", () => {
       expect([anonymous.statusCode, someoneElse.statusCode, byAdmin.statusCode]).toEqual([401, 403, 200]);
     });
 
+    it("never brings back an account deleted at the same time", async () => {
+      for (let i = 0; i < 5; i++) {
+        const user = await createUser(app);
+        const cookie = await loginAsUser(app, user.email!);
+
+        await Promise.all([
+          switchRole(user.id, cookie, { role: "ASSOCIATION", name: "Back again" }),
+          app.inject({ method: "DELETE", url: `/users/${user.id}`, headers: { cookie }, payload: { password: PASSWORD } }),
+        ]);
+
+        const stored = await app.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+        expect(stored).toMatchObject({ name: "deleted_user", role: "USER" });
+        expect(await app.prisma.organization.findUnique({ where: { userId: user.id } })).toBeNull();
+      }
+    });
+
     it("returns 404 for a deleted account", async () => {
       const user = await createUser(app);
       const cookie = await loginAsUser(app, user.email!);

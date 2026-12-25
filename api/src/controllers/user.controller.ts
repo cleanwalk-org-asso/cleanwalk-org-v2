@@ -152,14 +152,20 @@ export async function switchUserRole(
     }
 
     const user = await req.server.prisma.$transaction(async (tx) => {
+      // Checked again here: the account may have been deleted since it was read above.
+      const { count } = await tx.user.updateMany({
+        where: { id, deletedAt: null, role: { not: "ADMIN" } },
+        data: { role, name },
+      });
+      if (count === 0) return null;
+
       // The organization is kept when switching back to personal: the /associations routes
       // filter on the role, and the association gets it back if it changes its mind.
       if (role === "ASSOCIATION") {
         await tx.organization.upsert({ where: { userId: id }, update: {}, create: { userId: id } });
       }
-      return tx.user.update({
+      return tx.user.findUniqueOrThrow({
         where: { id },
-        data: { role, name },
         select: {
           id: true,
           name: true,
@@ -170,6 +176,10 @@ export async function switchUserRole(
         },
       });
     });
+
+    if (!user) {
+      return reply.code(404).send({ message: "Utilisateur introuvable" });
+    }
 
     return reply.send(user);
   } catch (error) {
@@ -219,22 +229,25 @@ export async function deleteUser(
       }
     }
 
-    // Whatever the role: an account switched back to personal still has its organization.
-    await req.server.prisma.organization.deleteMany({
-      where: { userId: Number(id) },
-    });
-
-    await req.server.prisma.user.update({
-      where: { id: Number(id) },
-      data: { 
-        name: 'deleted_user',
-        email: null,
-        role: 'USER',
-        profilePicture: null,
-        password: null,
-        deletedAt: new Date(),
-      },
-    });
+    // The user row goes first: its lock makes a role switch running at the same time wait,
+    // so it cannot recreate the organization afterwards.
+    await req.server.prisma.$transaction([
+      req.server.prisma.user.update({
+        where: { id: Number(id) },
+        data: {
+          name: 'deleted_user',
+          email: null,
+          role: 'USER',
+          profilePicture: null,
+          password: null,
+          deletedAt: new Date(),
+        },
+      }),
+      // Whatever the role: an account switched back to personal still has its organization.
+      req.server.prisma.organization.deleteMany({
+        where: { userId: Number(id) },
+      }),
+    ]);
 
     return reply.code(204).send();
   } catch (error) {
