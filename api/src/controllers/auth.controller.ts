@@ -374,7 +374,8 @@ export async function googleOAuthCallback(
     const userInfo = await response.json();
 
     // 3. Récupère le rôle depuis le cookie (par défaut USER)
-    let role: any = request.cookies?.desired_role ?? 'USER';
+    // The cookie comes from the browser and can be forged: only these two roles are accepted.
+    const role = request.cookies?.desired_role === 'ASSOCIATION' ? 'ASSOCIATION' : 'USER';
     reply.clearCookie('desired_role');
 
     // 4. Vérifie si l'utilisateur existe
