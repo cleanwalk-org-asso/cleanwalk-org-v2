@@ -132,7 +132,7 @@ export async function updateUser(
   }
 }
 
-// PUT /users/:id/role : passe un compte personnel en association, ou l'inverse
+// PUT /users/:id/role: turns a personal account into an association, or the other way round
 export async function switchUserRole(
   req: FastifyRequest<{ Params: UserParams; Body: SwitchRoleInput }>,
   reply: FastifyReply,
@@ -152,8 +152,8 @@ export async function switchUserRole(
     }
 
     const user = await req.server.prisma.$transaction(async (tx) => {
-      // La fiche est gardée au retour en compte personnel : les routes /associations
-      // filtrent sur le rôle, et l'association la retrouve si elle change d'avis.
+      // The organization is kept when switching back to personal: the /associations routes
+      // filter on the role, and the association gets it back if it changes its mind.
       if (role === "ASSOCIATION") {
         await tx.organization.upsert({ where: { userId: id }, update: {}, create: { userId: id } });
       }
@@ -219,7 +219,7 @@ export async function deleteUser(
       }
     }
 
-    // Sans condition de rôle : un compte repassé en personnel garde sa fiche association.
+    // Whatever the role: an account switched back to personal still has its organization.
     await req.server.prisma.organization.deleteMany({
       where: { userId: Number(id) },
     });
