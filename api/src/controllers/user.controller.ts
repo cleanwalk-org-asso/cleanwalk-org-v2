@@ -139,7 +139,6 @@ export async function deleteUser(
   try {
     const { id } = req.params;
     const { password } = req.body;
-    console.log(password)
 
     // Vérifier si l'utilisateur existe avant de le supprimer
     const existingUser = await req.server.prisma.user.findUnique({
