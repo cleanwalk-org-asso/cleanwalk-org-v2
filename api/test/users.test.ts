@@ -179,6 +179,86 @@ describe("users", () => {
     });
   });
 
+  describe("PUT /users/:id/role", () => {
+    const switchRole = (id: number, cookie: string | undefined, payload: object) =>
+      app.inject({ method: "PUT", url: `/users/${id}/role`, headers: cookie ? { cookie } : {}, payload });
+
+    it("turns a personal account into a public association", async () => {
+      const user = await createUser(app);
+      const cookie = await loginAsUser(app, user.email!);
+
+      const res = await switchRole(user.id, cookie, { role: "ASSOCIATION", name: "Rivages Propres" });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ id: user.id, email: user.email, role: "ASSOCIATION", name: "Rivages Propres" });
+      const list = await app.inject({ method: "GET", url: "/associations" });
+      expect(list.json()).toEqual([expect.objectContaining({ id: user.id, name: "Rivages Propres" })]);
+      const update = await app.inject({ method: "PUT", url: `/associations/${user.id}`, headers: { cookie }, payload: { description: "Berges" } });
+      expect(update.statusCode).toBe(200);
+    });
+
+    it("hides an association turned into a personal account, and restores its page on the way back", async () => {
+      const association = await createUser(app, { role: "ASSOCIATION" });
+      await app.prisma.organization.update({ where: { userId: association.id }, data: { description: "Berges" } });
+      const cookie = await loginAsUser(app, association.email!);
+      const url = `/associations/${association.id}`;
+
+      const res = await switchRole(association.id, cookie, { role: "USER" });
+
+      expect(res.json()).toMatchObject({ role: "USER", name: association.name });
+      expect((await app.inject({ method: "GET", url: "/associations" })).json()).toEqual([]);
+      expect((await app.inject({ method: "GET", url })).statusCode).toBe(404);
+      const update = await app.inject({ method: "PUT", url, headers: { cookie }, payload: { description: "Hidden" } });
+      expect(update.statusCode).toBe(404);
+
+      await switchRole(association.id, cookie, { role: "ASSOCIATION" });
+
+      expect((await app.inject({ method: "GET", url })).json()).toMatchObject({ description: "Berges" });
+    });
+
+    it("refuses to make someone an admin", async () => {
+      const user = await createUser(app);
+      const cookie = await loginAsUser(app, user.email!);
+
+      const res = await switchRole(user.id, cookie, { role: "ADMIN" });
+
+      expect(res.statusCode).toBe(400);
+      expect((await app.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).role).toBe("USER");
+    });
+
+    it("refuses to change an admin account", async () => {
+      const { admin, cookie } = await adminCookie();
+
+      const res = await switchRole(admin.id, cookie, { role: "USER" });
+
+      expect(res.statusCode).toBe(403);
+      expect((await app.prisma.user.findUniqueOrThrow({ where: { id: admin.id } })).role).toBe("ADMIN");
+    });
+
+    it("is limited to the account's owner and admins", async () => {
+      const user = await createUser(app);
+      const other = await createUser(app);
+      const cookie = await loginAsUser(app, other.email!);
+      const { cookie: admin } = await adminCookie();
+
+      const anonymous = await switchRole(user.id, undefined, { role: "ASSOCIATION" });
+      const someoneElse = await switchRole(user.id, cookie, { role: "ASSOCIATION" });
+      const byAdmin = await switchRole(user.id, admin, { role: "ASSOCIATION" });
+
+      expect([anonymous.statusCode, someoneElse.statusCode, byAdmin.statusCode]).toEqual([401, 403, 200]);
+    });
+
+    it("returns 404 for a deleted account", async () => {
+      const user = await createUser(app);
+      const cookie = await loginAsUser(app, user.email!);
+      await app.prisma.user.update({ where: { id: user.id }, data: { deletedAt: new Date() } });
+
+      const res = await switchRole(user.id, cookie, { role: "ASSOCIATION" });
+
+      expect(res.statusCode).toBe(404);
+    });
+  });
+
   describe("DELETE /users/:id", () => {
     it("anonymises the account, ends its sessions' data and sends an email", async () => {
       const user = await createUser(app);
@@ -196,6 +276,17 @@ describe("users", () => {
     it("deletes the organization of an association", async () => {
       const association = await createUser(app, { role: "ASSOCIATION" });
       const cookie = await loginAsUser(app, association.email!);
+
+      const res = await app.inject({ method: "DELETE", url: `/users/${association.id}`, headers: { cookie }, payload: { password: PASSWORD } });
+
+      expect(res.statusCode).toBe(204);
+      expect(await app.prisma.organization.findUnique({ where: { userId: association.id } })).toBeNull();
+    });
+
+    it("deletes the organization kept by a former association", async () => {
+      const association = await createUser(app, { role: "ASSOCIATION" });
+      const cookie = await loginAsUser(app, association.email!);
+      await app.inject({ method: "PUT", url: `/users/${association.id}/role`, headers: { cookie }, payload: { role: "USER" } });
 
       const res = await app.inject({ method: "DELETE", url: `/users/${association.id}`, headers: { cookie }, payload: { password: PASSWORD } });
 

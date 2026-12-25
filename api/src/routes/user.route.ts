@@ -1,7 +1,8 @@
 import { FastifyInstance } from "fastify";
-import { getAllUsers, getUserById, updateUser, deleteUser } from "../controllers/user.controller.js";
+import { getAllUsers, getUserById, updateUser, switchUserRole, deleteUser } from "../controllers/user.controller.js";
 import { 
   UpdateUserSchema, 
+  SwitchRoleSchema,
   UserResponseSchema, 
   UsersResponseSchema, 
   UsersQuerySchema,
@@ -46,6 +47,20 @@ export default async function userRoutes(app: FastifyInstance) {
       },
     },
   }, updateUser);
+
+  app.put("/:id/role", {
+    preHandler: [app.authorizeUser],
+    schema: {
+      params: UserParamsSchema,
+      body: SwitchRoleSchema,
+      response: {
+        200: UserResponseSchema,
+        403: ErrorResponseSchema,
+        404: ErrorResponseSchema,
+        500: ErrorResponseSchema,
+      },
+    },
+  }, switchUserRole);
 
   app.delete("/:id", {
     preHandler: [app.authorizeUser],

@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import bcrypt from "bcrypt";
 import type { Prisma } from "@prisma/client";
-import { DeleteUserInput, UpdateUserInput, UserParams, UsersQuery } from "../schemas/user.schema.js";
+import { DeleteUserInput, SwitchRoleInput, UpdateUserInput, UserParams, UsersQuery } from "../schemas/user.schema.js";
 import { sendMail, generateUserDeletionEmail } from "../utils/mailer.js";
 
 // GET /users
@@ -132,6 +132,54 @@ export async function updateUser(
   }
 }
 
+// PUT /users/:id/role : passe un compte personnel en association, ou l'inverse
+export async function switchUserRole(
+  req: FastifyRequest<{ Params: UserParams; Body: SwitchRoleInput }>,
+  reply: FastifyReply,
+) {
+  const id = Number(req.params.id);
+  const { role, name } = req.body;
+
+  try {
+    const existingUser = await req.server.prisma.user.findUnique({ where: { id } });
+
+    if (!existingUser || existingUser.deletedAt) {
+      return reply.code(404).send({ message: "Utilisateur introuvable" });
+    }
+
+    if (existingUser.role === "ADMIN") {
+      return reply.code(403).send({ message: "Le type d'un compte administrateur ne peut pas être modifié" });
+    }
+
+    const user = await req.server.prisma.$transaction(async (tx) => {
+      // La fiche est gardée au retour en compte personnel : les routes /associations
+      // filtrent sur le rôle, et l'association la retrouve si elle change d'avis.
+      if (role === "ASSOCIATION") {
+        await tx.organization.upsert({ where: { userId: id }, update: {}, create: { userId: id } });
+      }
+      return tx.user.update({
+        where: { id },
+        data: { role, name },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          createdAt: true,
+          profilePicture: true,
+        },
+      });
+    });
+
+    return reply.send(user);
+  } catch (error) {
+    req.log.error(error);
+    if (!reply.sent) {
+      return reply.code(500).send({ message: "Erreur serveur" });
+    }
+  }
+}
+
 export async function deleteUser(
   req: FastifyRequest<{ Params: UserParams; Body: DeleteUserInput }>,
   reply: FastifyReply,
@@ -171,11 +219,10 @@ export async function deleteUser(
       }
     }
 
-    if (existingUser.role === "ASSOCIATION") {
-      await req.server.prisma.organization.delete({
-        where: { userId: Number(id) },
-      });
-    }
+    // Sans condition de rôle : un compte repassé en personnel garde sa fiche association.
+    await req.server.prisma.organization.deleteMany({
+      where: { userId: Number(id) },
+    });
 
     await req.server.prisma.user.update({
       where: { id: Number(id) },

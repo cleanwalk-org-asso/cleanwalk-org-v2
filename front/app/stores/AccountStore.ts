@@ -70,6 +70,12 @@ export const useAccountStore = defineStore('account', () => {
     return response.ok
   }
 
+  /** Passe d'un compte personnel à un compte association, ou l'inverse, en gardant le même compte. */
+  const switchAccountType = async (role: 'USER' | 'ASSOCIATION', name: string) => {
+    const response = await api.put(`users/${CurrentUser.value!.id}/role`, { json: { role, name } })
+    CurrentUser.value = (await response.json()) as User
+  }
+
   const modifyAssociation = async (asso: modifyAssociation) => {
     const response = await api.put(`associations/${CurrentUser.value!.id}`, {
       json: asso,
@@ -106,6 +112,7 @@ export const useAccountStore = defineStore('account', () => {
     modifyUser,
     getOrganizationById,
     modifyAssociation,
+    switchAccountType,
     getAssoList,
     checkAuth,
     deleteAccount,

@@ -29,12 +29,19 @@ const saveLater = (key: string, save: () => Promise<void>, errorMessage: string)
   )
 }
 
-onMounted(async () => {
-  if (user.value?.role === 'ASSOCIATION') {
-    association.value = await accountStore.getOrganizationById(user.value.id!)
-    description.value = association.value?.description ?? ''
-  }
-})
+const loadAssociation = async () => {
+  association.value = user.value?.role === 'ASSOCIATION' ? await accountStore.getOrganizationById(user.value.id!) : undefined
+  description.value = association.value?.description ?? ''
+}
+
+onMounted(loadAssociation)
+
+const onTypeSwitched = async () => {
+  // Une modification en attente écraserait le nom qui vient d'être choisi.
+  timers.forEach((timer) => clearTimeout(timer))
+  name.value = user.value?.name ?? ''
+  await loadAssociation()
+}
 
 onUnmounted(() => {
   timers.forEach((timer) => clearTimeout(timer))
@@ -98,6 +105,7 @@ watch(description, (value) => {
         Pour changer votre mot de passe,
         <NuxtLink :to="{ name: 'forgotPassword' }" class="font-medium text-base-content underline">demandez une réinitialisation par email</NuxtLink>.
       </p>
+      <AccountSwitchTypeButton @switched="onTypeSwitched" />
       <AccountLogoutButton />
     </div>
   </section>

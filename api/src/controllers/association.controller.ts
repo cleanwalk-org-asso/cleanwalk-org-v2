@@ -79,7 +79,8 @@ export async function updateAssociation(
     return reply.code(404).send({ message: "Utilisateur introuvable" });
 
   const org = await prisma.organization.findUnique({ where: { userId } });
-  if (!org) return reply.code(404).send({ message: "Association non trouvée" });
+  // Un compte repassé en personnel garde sa fiche, mais elle n'est plus publique ni modifiable.
+  if (!org || user.role !== "ASSOCIATION") return reply.code(404).send({ message: "Association non trouvée" });
 
   try {
     await prisma.organization.update({
