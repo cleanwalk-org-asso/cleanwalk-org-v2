@@ -39,17 +39,21 @@ const upload = async (event: Event, folder: FolderType, field: keyof modifyAssoc
 <template>
   <div class="flex w-full flex-col items-center">
     <label
-      class="flex h-37.5 w-full cursor-pointer items-center justify-center bg-cover bg-center bg-no-repeat"
+      class="group relative h-37.5 w-full cursor-pointer bg-cover bg-center bg-no-repeat"
       :style="{ backgroundImage: `url(${banner || '/default-banner.svg'})` }"
     >
-      <span class="sr-only">Modifier la bannière</span>
       <input
         type="file"
         accept="image/jpeg, image/png"
-        class="hidden"
+        class="sr-only"
         @change="upload($event, FolderType.ASSO_BANNER, 'bannerImg', 'Votre bannière a été modifiée')"
       >
-      <IconCamera class="mb-8 size-12.5 text-on-brand" />
+      <span
+        class="absolute top-3 right-3 flex items-center gap-2 rounded-lg border border-border bg-base-100 px-3 py-2 text-sm font-medium text-base-content shadow-md group-has-focus-visible:ring-2 group-has-focus-visible:ring-primary group-hover:bg-secondary"
+      >
+        <IconCamera :size="18" />
+        Modifier la bannière
+      </span>
     </label>
 
     <label

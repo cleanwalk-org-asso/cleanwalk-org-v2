@@ -7,7 +7,7 @@ usePageSeo({
 })
 
 const choiceClass =
-  'flex items-center gap-2 rounded-lg border border-border px-8 py-4 text-2xl font-bold text-base-content transition-colors hover:bg-neutral lg:min-w-104'
+  'flex items-center gap-4 rounded-lg border border-border px-6 py-4 text-base-content transition-colors hover:bg-neutral lg:w-104'
 </script>
 
 <template>
@@ -16,12 +16,18 @@ const choiceClass =
       <h1 class="mb-4 text-2xl font-medium">Choisissez le type de compte qui vous correspond :</h1>
       <div class="mb-8 flex flex-col gap-4">
         <NuxtLink :to="{ name: 'signupPerso' }" :class="choiceClass">
-          <IconUser :size="28" />
-          <span>Compte personnel</span>
+          <IconUser :size="28" class="shrink-0" />
+          <span>
+            <span class="block text-2xl font-bold">Compte personnel</span>
+            <span class="block text-sm text-muted">Pour participer à des cleanwalks ou en organiser en votre nom.</span>
+          </span>
         </NuxtLink>
         <NuxtLink :to="{ name: 'signupAsso' }" :class="choiceClass">
-          <IconUsers :size="28" />
-          <span>Compte association</span>
+          <IconUsers :size="28" class="shrink-0" />
+          <span>
+            <span class="block text-2xl font-bold">Compte association</span>
+            <span class="block text-sm text-muted">Pour représenter une structure, avec une page publique.</span>
+          </span>
         </NuxtLink>
       </div>
       <NuxtLink :to="{ name: 'login' }" class="mt-8 w-full text-left text-base-content">

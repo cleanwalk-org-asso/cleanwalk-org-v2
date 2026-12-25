@@ -324,6 +324,9 @@ describe("articles, cities and associations", () => {
       expect(list.json()).toEqual([expect.objectContaining({ name: "Rivages Propres", description: "Nettoyage des berges" })]);
       expect(one.json()).toMatchObject({ id: association.id, description: "Nettoyage des berges" });
       expect(one.json()).not.toHaveProperty("password");
+      // Anyone can read these routes.
+      expect(one.json()).not.toHaveProperty("email");
+      expect(list.json()[0]).not.toHaveProperty("email");
     });
 
     it("return 404 for a user who is not an association", async () => {

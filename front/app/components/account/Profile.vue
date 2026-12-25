@@ -14,34 +14,57 @@ const description = ref('')
 const avatarEditorOpen = ref(false)
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
+const pendingSaves = new Map<string, () => Promise<void>>()
+const runningSaves = new Set<Promise<void>>()
+const loadFailed = ref(false)
 
-const saveLater = (key: string, save: () => Promise<void>, errorMessage: string) => {
+const cancelSave = (key: string) => {
   clearTimeout(timers.get(key))
-  timers.set(
-    key,
-    setTimeout(async () => {
-      try {
-        await save()
-      } catch (error) {
-        showToast(await getApiErrorMessage(error, errorMessage), false)
-      }
-    }, SAVE_DELAY_MS),
-  )
+  pendingSaves.delete(key)
 }
 
-onMounted(async () => {
-  if (user.value?.role === 'ASSOCIATION') {
-    association.value = await accountStore.getOrganizationById(user.value.id!)
-    description.value = association.value?.description ?? ''
+const saveLater = (key: string, save: () => Promise<void>, errorMessage: string) => {
+  cancelSave(key)
+  const run = async () => {
+    cancelSave(key)
+    const running = save().catch(async (error) => showToast(await getApiErrorMessage(error, errorMessage), false))
+    runningSaves.add(running)
+    await running
+    runningSaves.delete(running)
   }
-})
+  pendingSaves.set(key, run)
+  timers.set(key, setTimeout(run, SAVE_DELAY_MS))
+}
+
+/** Enregistre tout de suite les modifications en attente, et attend celles déjà envoyées. */
+const flushSaves = async () => {
+  await Promise.all([...runningSaves, ...[...pendingSaves.values()].map((run) => run())])
+}
+
+const loadAssociation = async () => {
+  loadFailed.value = false
+  try {
+    association.value = user.value?.role === 'ASSOCIATION' ? await accountStore.getOrganizationById(user.value.id!) : undefined
+    description.value = association.value?.description ?? ''
+  } catch (error) {
+    loadFailed.value = true
+    showToast(await getApiErrorMessage(error, "Erreur lors du chargement de l'association"), false)
+  }
+}
+
+onMounted(loadAssociation)
+
+const onTypeSwitched = async () => {
+  name.value = user.value?.name ?? ''
+  await loadAssociation()
+}
 
 onUnmounted(() => {
   timers.forEach((timer) => clearTimeout(timer))
 })
 
 watch(name, (value) => {
-  clearTimeout(timers.get('name'))
+  cancelSave('name')
   if (value === user.value?.name) return
 
   saveLater(
@@ -61,7 +84,7 @@ watch(name, (value) => {
 })
 
 watch(description, (value) => {
-  clearTimeout(timers.get('description'))
+  cancelSave('description')
   if (!association.value || value === (association.value.description ?? '')) return
 
   saveLater(
@@ -79,6 +102,10 @@ watch(description, (value) => {
 <template>
   <section class="flex flex-col items-center overflow-hidden pt-14.5 md:mx-auto md:w-160 lg:pt-8">
     <AccountAssoImages v-if="association" :association="association" />
+    <div v-else-if="loadFailed" class="mt-10 flex flex-col items-center gap-3 text-sm">
+      <p>Les informations de l'association n'ont pas pu être chargées.</p>
+      <BaseButton size="sm" variant="outline" @click="loadAssociation">Réessayer</BaseButton>
+    </div>
 
     <div v-if="user?.role !== 'ASSOCIATION'" class="relative mt-10 flex flex-col items-center justify-center">
       <button type="button" class="relative rounded-full" aria-label="Personnaliser mon avatar" @click="avatarEditorOpen = true">
@@ -98,6 +125,7 @@ watch(description, (value) => {
         Pour changer votre mot de passe,
         <NuxtLink :to="{ name: 'forgotPassword' }" class="font-medium text-base-content underline">demandez une réinitialisation par email</NuxtLink>.
       </p>
+      <AccountSwitchTypeButton :before-open="flushSaves" @switched="onTypeSwitched" />
       <AccountLogoutButton />
     </div>
   </section>

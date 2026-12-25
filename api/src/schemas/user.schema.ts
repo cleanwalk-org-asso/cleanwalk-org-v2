@@ -9,6 +9,12 @@ export const UpdateUserSchema = Type.Object({
   profilePicture: Type.Optional(Type.String()),
 });
 
+// PUT /users/:id/role. ADMIN is left out on purpose: nobody becomes an admin through the API.
+export const SwitchRoleSchema = Type.Object({
+  role: Type.Union([Type.Literal("USER"), Type.Literal("ASSOCIATION")]),
+  name: Type.Optional(Type.String({ minLength: 2 })),
+});
+
 export const UserResponseSchema = Type.Object({
   id: Type.Number(),
   name: Type.String(),
@@ -61,6 +67,7 @@ export const ErrorResponseSchema = Type.Object({
 });
 
 export type UpdateUserInput = Static<typeof UpdateUserSchema>;
+export type SwitchRoleInput = Static<typeof SwitchRoleSchema>;
 export type UserResponse = Static<typeof UserResponseSchema>;
 export type UserParams = Static<typeof UserParamsSchema>;
 export type UsersQuery = Static<typeof UsersQuerySchema>;

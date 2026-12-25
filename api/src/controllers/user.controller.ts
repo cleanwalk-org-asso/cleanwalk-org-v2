@@ -1,7 +1,7 @@
 import { FastifyRequest, FastifyReply } from "fastify";
 import bcrypt from "bcrypt";
 import type { Prisma } from "@prisma/client";
-import { DeleteUserInput, UpdateUserInput, UserParams, UsersQuery } from "../schemas/user.schema.js";
+import { DeleteUserInput, SwitchRoleInput, UpdateUserInput, UserParams, UsersQuery } from "../schemas/user.schema.js";
 import { sendMail, generateUserDeletionEmail } from "../utils/mailer.js";
 
 // GET /users
@@ -132,6 +132,64 @@ export async function updateUser(
   }
 }
 
+// PUT /users/:id/role: turns a personal account into an association, or the other way round
+export async function switchUserRole(
+  req: FastifyRequest<{ Params: UserParams; Body: SwitchRoleInput }>,
+  reply: FastifyReply,
+) {
+  const id = Number(req.params.id);
+  const { role, name } = req.body;
+
+  try {
+    const existingUser = await req.server.prisma.user.findUnique({ where: { id } });
+
+    if (!existingUser || existingUser.deletedAt) {
+      return reply.code(404).send({ message: "Utilisateur introuvable" });
+    }
+
+    if (existingUser.role === "ADMIN") {
+      return reply.code(403).send({ message: "Le type d'un compte administrateur ne peut pas être modifié" });
+    }
+
+    const user = await req.server.prisma.$transaction(async (tx) => {
+      // Checked again here: the account may have been deleted since it was read above.
+      const { count } = await tx.user.updateMany({
+        where: { id, deletedAt: null, role: { not: "ADMIN" } },
+        data: { role, name },
+      });
+      if (count === 0) return null;
+
+      // The organization is kept when switching back to personal: the /associations routes
+      // filter on the role, and the association gets it back if it changes its mind.
+      if (role === "ASSOCIATION") {
+        await tx.organization.upsert({ where: { userId: id }, update: {}, create: { userId: id } });
+      }
+      return tx.user.findUniqueOrThrow({
+        where: { id },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          createdAt: true,
+          profilePicture: true,
+        },
+      });
+    });
+
+    if (!user) {
+      return reply.code(404).send({ message: "Utilisateur introuvable" });
+    }
+
+    return reply.send(user);
+  } catch (error) {
+    req.log.error(error);
+    if (!reply.sent) {
+      return reply.code(500).send({ message: "Erreur serveur" });
+    }
+  }
+}
+
 export async function deleteUser(
   req: FastifyRequest<{ Params: UserParams; Body: DeleteUserInput }>,
   reply: FastifyReply,
@@ -139,7 +197,6 @@ export async function deleteUser(
   try {
     const { id } = req.params;
     const { password } = req.body;
-    console.log(password)
 
     // Vérifier si l'utilisateur existe avant de le supprimer
     const existingUser = await req.server.prisma.user.findUnique({
@@ -172,23 +229,25 @@ export async function deleteUser(
       }
     }
 
-    if (existingUser.role === "ASSOCIATION") {
-      await req.server.prisma.organization.delete({
+    // The user row goes first: its lock makes a role switch running at the same time wait,
+    // so it cannot recreate the organization afterwards.
+    await req.server.prisma.$transaction([
+      req.server.prisma.user.update({
+        where: { id: Number(id) },
+        data: {
+          name: 'deleted_user',
+          email: null,
+          role: 'USER',
+          profilePicture: null,
+          password: null,
+          deletedAt: new Date(),
+        },
+      }),
+      // Whatever the role: an account switched back to personal still has its organization.
+      req.server.prisma.organization.deleteMany({
         where: { userId: Number(id) },
-      });
-    }
-
-    await req.server.prisma.user.update({
-      where: { id: Number(id) },
-      data: { 
-        name: 'deleted_user',
-        email: null,
-        role: 'USER',
-        profilePicture: null,
-        password: null,
-        deletedAt: new Date(),
-      },
-    });
+      }),
+    ]);
 
     return reply.code(204).send();
   } catch (error) {

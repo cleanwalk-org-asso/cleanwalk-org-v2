@@ -18,11 +18,10 @@ export async function getAssociationById(
   if (!user)
     return reply.code(404).send({ message: "Association introuvable" });
 
-  // On mappe pour exclure le mot de passe et aplatir l'organisation
+  // Public route: the password and the email must stay out of the response.
   const result = {
     id: user.id,
     name: user.name,
-    email: user.email,
     profilePicture: user.profilePicture,
     role: user.role,
     createdAt: user.createdAt,
@@ -53,7 +52,6 @@ export async function getAllAssociations(
   const result = associations.map((a) => ({
     id: a.id,
     name: a.name,
-    email: a.email,
     profilePicture: a.profilePicture,
     role: a.role,
     createdAt: a.createdAt,
@@ -79,7 +77,8 @@ export async function updateAssociation(
     return reply.code(404).send({ message: "Utilisateur introuvable" });
 
   const org = await prisma.organization.findUnique({ where: { userId } });
-  if (!org) return reply.code(404).send({ message: "Association non trouvée" });
+  // An account switched back to personal keeps its organization, but it is no longer public or editable.
+  if (!org || user.role !== "ASSOCIATION") return reply.code(404).send({ message: "Association non trouvée" });
 
   try {
     await prisma.organization.update({

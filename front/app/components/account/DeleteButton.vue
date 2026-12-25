@@ -43,6 +43,12 @@ const deleteAccount = async () => {
           autocomplete="current-password"
           required
         />
+        <!-- L'API exige un mot de passe, que les comptes créés avec Google n'ont pas. -->
+        <p class="mt-4 rounded-lg bg-secondary p-3 text-xs text-base-content">
+          Compte créé avec Google ? Vous n'avez pas encore de mot de passe :
+          <NuxtLink :to="{ name: 'forgotPassword' }" class="font-medium underline">créez-en un par email</NuxtLink>,
+          puis revenez ici pour clôturer votre compte.
+        </p>
       </form>
       <template #actions>
         <BaseButton variant="neutral" class="flex-1" @click="open = false">Annuler</BaseButton>
